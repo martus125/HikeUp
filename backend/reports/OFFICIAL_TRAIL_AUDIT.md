@@ -5,6 +5,19 @@ zawierają wyłącznie siedem podstawowych pól. Pełne dane tych 84 punktów sp
 uproszczenia zachowano w `poi_verification.json`; aplikacja nie odczytuje tego
 raportu. Poniższe liczby opisują wcześniejszy audyt 575 POI, a nie obecną listę.
 
+Lista zawiera 89 pinezek. Kasprowy Wierch korzysta z istniejącego węzła grafu
+`node/7838700731`. W archiwalnym audycie ten węzeł
+znajdował się 25,69 m od geometrii pieszych szlaków TPN, powyżej progu 20 m.
+„Zadnia Kopka (punkt na szlaku)” wskazuje węzeł `node/5210691505` przy odcinku
+Stare Kościeliska – Niżnia Kominiarska Polana. Według audytu węzeł leży 1,24 m
+od geometrii szlaku i 449,4 m od szczytu.
+Kryta Czuba korzysta z węzła `node/13238662650`, położonego 8,37 m od
+szczytu i 738,86 m od geometrii najbliższego pieszego szlaku w warstwie TPN.
+Grześ korzysta z węzła `node/2431548650` (Lúčna) przy styku odcinków
+Bobrowiecki Żleb – Grześ i Grześ – Rakoń. Archiwalny rekord pod nazwą Grześ
+dotyczył innego miejsca. Sarnią Skałę powiązano z węzłem `node/132274279`,
+który według audytu leży 53,39 m od pinezki i 28,02 m od geometrii szlaku TPN.
+
 ## Źródło i kompletność
 
 Pobrano warstwę `Szlaki turystyczne` z oficjalnego serwera GIS TPN:

@@ -29,7 +29,7 @@ Uruchomiono z katalogu backendu:
 
 Wynik testów: **210 passed, 40 subtests passed**. Są to testy automatyczne; testy bazy wykorzystują zastąpione zależności i blokują prawdziwe połączenia. Wynik nie zastępuje sprawdzenia rzeczywistej bazy i interfejsu.
 
-Walidator: 120 636 węzłów, 121 047 rekordów krawędzi, 84 POI i 8 schronisk; brak wykrytych blokad strukturalnych. Po zastosowaniu polityki dostępu kontekst zawiera 188 825 skierowanych łuków. Są to dwie różne liczby: rekord źródłowy może dopuszczać dwa kierunki.
+Walidator: 120 636 węzłów, 121 047 rekordów krawędzi, 89 POI i 8 schronisk; brak wykrytych blokad strukturalnych. Po zastosowaniu polityki dostępu kontekst zawiera 188 825 skierowanych łuków. Są to dwie różne liczby: rekord źródłowy może dopuszczać dwa kierunki.
 
 Trudność ma znacznik `difficulty_known=True` dla 42 872 rekordów. Dla 78 175, czyli około 64,6%, nie jest potwierdzona. Dane dostępu nie są potwierdzone dla 338 rekordów. Odsetki te dotyczą rekordów, nie długości sieci ani długości konkretnej trasy. Brak trudności jest zastępowany wartością modelową, dlatego obecność liczby w polu `difficulty` nie oznacza kompletności danych.
 

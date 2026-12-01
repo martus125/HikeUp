@@ -91,6 +91,15 @@
       "nearest_routing_node_id": "node/6719914740"
     },
     {
+      "id": "node/2431548650",
+      "name": "Grześ",
+      "type": "peak",
+      "lat": 49.2365845,
+      "lng": 19.7667787,
+      "elevation": 1653.0,
+      "nearest_routing_node_id": "node/2431548650"
+    },
+    {
       "id": "node/1125062544",
       "name": "Iwaniacka Przełęcz",
       "type": "saddle",
@@ -116,6 +125,15 @@
       "lng": 20.0117079,
       "elevation": 1853.0,
       "nearest_routing_node_id": "node/355985946"
+    },
+    {
+      "id": "node/3552158247",
+      "name": "Kasprowy Wierch",
+      "type": "peak",
+      "lat": 49.231801,
+      "lng": 19.981561,
+      "elevation": 1987.0,
+      "nearest_routing_node_id": "node/7838700731"
     },
     {
       "id": "node/3075294960",
@@ -215,6 +233,15 @@
       "lng": 19.909492,
       "elevation": 2122.0,
       "nearest_routing_node_id": "node/7838755408"
+    },
+    {
+      "id": "node/2359130653",
+      "name": "Kryta Czuba",
+      "type": "peak",
+      "lat": 49.263972,
+      "lng": 19.806,
+      "elevation": 1246.0,
+      "nearest_routing_node_id": "node/13238662650"
     },
     {
       "id": "node/1200864424",
@@ -478,6 +505,15 @@
       "nearest_routing_node_id": "node/2597128716"
     },
     {
+      "id": "node/469733583",
+      "name": "Sarnia Skała",
+      "type": "peak",
+      "lat": 49.264899,
+      "lng": 19.941001,
+      "elevation": 1378.0,
+      "nearest_routing_node_id": "node/132274279"
+    },
+    {
       "id": "node/3503513134",
       "name": "Siklawa",
       "type": "attraction",
@@ -692,6 +728,15 @@
       "lng": 19.835383,
       "elevation": 1867.0,
       "nearest_routing_node_id": "node/5882322106"
+    },
+    {
+      "id": "node/5210691505",
+      "name": "Zadnia Kopka (punkt na szlaku)",
+      "type": "waypoint",
+      "lat": 49.2560701,
+      "lng": 19.85884,
+      "elevation": 1128.0,
+      "nearest_routing_node_id": "node/5210691505"
     },
     {
       "id": "node/460927985",

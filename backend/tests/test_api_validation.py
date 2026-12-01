@@ -27,6 +27,7 @@ def favorite():
     ("age_years", -1), ("age_years", 0), ("age_years", 121),
     ("age_years", True), ("age_years", 20.5), ("age_years", "25"),
     ("age_years", []), ("experience_level", "wizard"),
+    ("experience_level", "expert"), ("experience_level", "senior"),
     ("experience_level", []), ("route_preference", {}),
     ("route_preference", "unknown"), ("prefer_shelters", "false"),
     ("prefer_shelters", 1), ("prefer_shelters", None),
@@ -47,10 +48,10 @@ def test_valid_profile_is_normalized(auth_app, age):
     client = auth_app[0].test_client()
     csrf = sign_in(client)
     with patch("routes.profile_routes.update_user_profile", return_value={"success": True}) as save:
-        response = client.put("/api/profile", json=dict(age_years=age, experience_level="expert",
+        response = client.put("/api/profile", json=dict(age_years=age, experience_level="advanced",
             route_preference="najkrótsza", prefer_shelters=True), headers={"X-CSRF-Token": csrf})
     assert response.status_code == 200
-    save.assert_called_once_with(7, None if age == "" else age, "expert", "najkrótsza", True)
+    save.assert_called_once_with(7, None if age == "" else age, "advanced", "najkrótsza", True)
 
 
 @pytest.mark.parametrize("payload", [

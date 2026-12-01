@@ -3,7 +3,7 @@ Mapowanie poziomów doświadczenia na limity tras.
 Każdy poziom ma inne ograniczenia dotyczące stromości, trudności i przewyższenia.
 
 Współczynniki kar są bezwymiarowe i skalują koszt bazowy krawędzi. Ich relacje
-opisują konserwatywność profili (beginner/senior > intermediate > expert), a nie
+opisują konserwatywność profili (beginner > intermediate > advanced), a nie
 wynik eksperymentu. Wartości są celowo zebrane tutaj, aby późniejszy benchmark
 mógł je jawnie kalibrować bez zmiany implementacji algorytmu.
 """
@@ -20,7 +20,7 @@ SHELTER_PREFERENCE_BONUS_FACTOR = 0.95
 SHELTER_PREFERENCE_RADIUS_M = 1000.0
 EXPERIENCE_LIMITS = {
     "beginner": {
-        "name": "Początkujący",
+        "name": "Podstawowy",
         "max_slope_percent": 15,           # Preferowany maksymalny % nachylenia
         "absolute_max_slope_percent": 45,  # Twarda granica rekomendacji
         "max_difficulty": 2,                # Skala SAC 1-6
@@ -70,44 +70,15 @@ EXPERIENCE_LIMITS = {
         "elevation_penalty_factor": 0.20,
         "limit_excess_penalty_factor": 0.40,
     },
-    "expert": {
-        "name": "Ekspert",
-        # Ekspert również pozostaje profilem ręcznym i nie może być bardziej
-        # ograniczony bezpieczeństwem niż poziom advanced.
-        "max_slope_percent": 100,
-        "absolute_max_slope_percent": 100,
-        "max_difficulty": 6,
-        "max_elevation_gain_m": 0,
-        "max_consecutive_steep": 0,
-        "preferred_elevation_per_hour": 500,
-        "max_detour_ratio": 1.30,
-        "max_acceptable_detour_ratio": 1.40,
-        "max_reasonable_slope_percent": 100,
-        "slope_penalty_factor": 0.10,
-        "difficulty_penalty_factor": 0.08,
-        "elevation_penalty_factor": 0.05,
-        "limit_excess_penalty_factor": 0.15,
-    },
-    "senior": {
-        "name": "Senior",
-        "max_slope_percent": 10,            # ← Bardzo małe nachylenie
-        "absolute_max_slope_percent": 35,
-        "max_difficulty": 2,
-        "max_elevation_gain_m": 200,
-        "max_consecutive_steep": 300,       # ← Krótkie strome fragmenty
-        "preferred_elevation_per_hour": 100,
-        "max_detour_ratio": 1.20,
-        # Preferujemy mały objazd, ale dopuszczamy dłuższy wariant, jeśli
-        # rzeczywiście usuwa naruszenia bezpieczeństwa. Powyżej 60% trasa
-        # jest uznawana za zbyt odległą od pierwotnego celu.
-        "max_acceptable_detour_ratio": 1.60,
-        "max_reasonable_slope_percent": 100,
-        "slope_penalty_factor": 2.00,
-        "difficulty_penalty_factor": 1.50,
-        "elevation_penalty_factor": 1.00,
-        "limit_excess_penalty_factor": 2.50,
-    }
 }
+
+
+LEGACY_EXPERIENCE_LEVELS = {"expert": "advanced", "senior": "beginner"}
+
+
+def normalize_saved_experience_level(experience_level):
+    """Translate retired values when reading profiles saved before the change."""
+    return LEGACY_EXPERIENCE_LEVELS.get(experience_level, experience_level)
 
 
 def get_limits(experience_level):
@@ -120,6 +91,7 @@ def get_limits(experience_level):
     Returns:
         dict - limity dla danego poziomu (lub intermediate jeśli nie znaleziony)
     """
+    experience_level = normalize_saved_experience_level(experience_level)
     resolved_level = (
         experience_level
         if experience_level in EXPERIENCE_LIMITS
@@ -189,42 +161,6 @@ def criterion_from_route_preference(route_preference, default="time"):
         return default
     normalized = route_preference.strip().lower()
     return ROUTE_PREFERENCE_CRITERIA.get(normalized, default)
-
-
-def infer_experience_level(age_years, experience_level):
-    """
-    Określ poziom doświadczenia na podstawie deklaracji i wieku.
-
-    Jawnie wybrany poziom ma pierwszeństwo. Jeżeli użytkownik nie zadeklarował
-    doświadczenia, wiek wybiera profil domyślny: poniżej 20 lat Beginner,
-    20-64 lata Intermediate, a od 65 lat Senior. Advanced i Expert mogą być
-    wybrane wyłącznie ręcznie.
-    
-    Args:
-        age_years: int lub str - wiek użytkownika
-        experience_level: str - deklarowany poziom doświadczenia
-    
-    Returns:
-        str - ostateczny poziom doświadczenia
-    """
-    # Jawna deklaracja doświadczenia ma pierwszeństwo przed samym wiekiem.
-    if experience_level in EXPERIENCE_LIMITS:
-        return experience_level
-
-    try:
-        age = int(age_years) if age_years not in (None, "") else None
-    except (ValueError, TypeError):
-        age = None
-
-    # Wiek wybiera wyłącznie profile automatyczne. Brak lub błędny wiek
-    # zachowuje neutralną wartość domyślną Intermediate.
-    if age is not None and age < 20:
-        return "beginner"
-
-    if age is not None and age >= 65:
-        return "senior"
-
-    return "intermediate"
 
 
 def get_all_levels():

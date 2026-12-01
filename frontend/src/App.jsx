@@ -30,11 +30,14 @@ import {
   normalizePointList,
 } from "./utils/points";
 
+const DEFAULT_EXPERIENCE_LEVEL = "intermediate";
+const MAX_WAYPOINTS = 5;
+
 function App() {
   const [showUserPanel, setShowUserPanel] = useState(false);
   const [profile, setProfile] = useState({
     age_years: "",
-    experience_level: "",
+    experience_level: DEFAULT_EXPERIENCE_LEVEL,
     route_preference: "",
     prefer_shelters: false,
   });
@@ -47,6 +50,8 @@ function App() {
   const [activeTab, setActiveTab] = useState("plan");
   const [startId, setStartId] = useState("");
   const [endId, setEndId] = useState("");
+  const [waypoints, setWaypoints] = useState([]);
+  const nextWaypointKey = useRef(0);
   const [startSearch, setStartSearch] = useState("");
   const [endSearch, setEndSearch] = useState("");
   const [activeSearch, setActiveSearch] = useState(null);
@@ -154,6 +159,56 @@ function App() {
     setActiveSearch(null);
   }
 
+  function makeWaypoint(point) {
+    return {
+      key: nextWaypointKey.current++,
+      id: point?.id || "",
+      search: point ? getPointName(point) : "",
+    };
+  }
+
+  function appendRoutePoint(point) {
+    if (endId) {
+      if (waypoints.length >= MAX_WAYPOINTS || point?.id === endId) return;
+      const previousEnd = makeWaypoint({ id: endId, name: endSearch });
+      setWaypoints((current) => [...current, previousEnd]);
+    }
+
+    setEndId(point?.id || "");
+    setEndSearch(point ? getPointName(point) : "");
+    setActiveSearch(null);
+    setRouteResult(null);
+  }
+
+  function updateWaypoint(key, id, search) {
+    setWaypoints((current) => current.map((point) =>
+      point.key === key ? { ...point, id, search } : point,
+    ));
+    setActiveSearch(id ? null : key);
+    setRouteResult(null);
+  }
+
+  function removeRoutePoint(key) {
+    if (waypoints.length === 0) return;
+
+    if (key === "start") {
+      const [nextStart, ...remaining] = waypoints;
+      setStartId(nextStart.id);
+      setStartSearch(nextStart.search);
+      setWaypoints(remaining);
+    } else if (key === "end") {
+      const nextEnd = waypoints.at(-1);
+      setEndId(nextEnd.id);
+      setEndSearch(nextEnd.search);
+      setWaypoints(waypoints.slice(0, -1));
+    } else {
+      setWaypoints(waypoints.filter((point) => point.key !== key));
+    }
+
+    setActiveSearch(null);
+    setRouteResult(null);
+  }
+
   function scrollToPlanner() {
     plannerRef.current?.scrollIntoView({ behavior: "smooth" });
   }
@@ -182,14 +237,21 @@ function App() {
   async function calculateRoute(options = {}) {
     const selectedStartId = options?.startOverride || startId;
     const selectedEndId = options?.endOverride || endId;
+    const selectedWaypoints = options.waypointsOverride ?? waypoints.map((point) => point.id);
 
     if (!selectedStartId || !selectedEndId) {
       alert("Wybierz punkt A i punkt B z listy podpowiedzi albo klikając marker na mapie.");
       return;
     }
 
-    if (selectedStartId === selectedEndId) {
-      alert("Punkt A i punkt B nie mogą być takie same.");
+    if (selectedWaypoints.some((id) => !id)) {
+      alert("Wybierz wszystkie punkty pośrednie z listy albo usuń puste pola.");
+      return;
+    }
+
+    const itinerary = [selectedStartId, ...selectedWaypoints, selectedEndId];
+    if (itinerary.some((id, index) => index > 0 && id === itinerary[index - 1])) {
+      alert("Kolejne punkty trasy muszą być różne.");
       return;
     }
 
@@ -246,6 +308,7 @@ function App() {
       const data = await fetchRoute({
         start: selectedStartId,
         end: selectedEndId,
+        waypoints: selectedWaypoints,
         criterion: routeCriterion,
       });
 
@@ -268,6 +331,7 @@ function App() {
         ...primaryRoute,
         startPointId: data.start_point?.id || selectedStartId,
         endPointId: data.end_point?.id || selectedEndId,
+        waypoints: data.waypoints || [],
         routes,
         pathIds: primaryRoute.pathIds,
         routeNodes: primaryRoute.routeNodes,
@@ -344,7 +408,7 @@ function App() {
     setShowUserPanel(false);
     setProfile({
       age_years: "",
-      experience_level: "",
+      experience_level: DEFAULT_EXPERIENCE_LEVEL,
       route_preference: "",
       prefer_shelters: false,
     });
@@ -365,7 +429,8 @@ function App() {
     const startNode = routeResult.routeNodes[0];
     const endNode = routeResult.routeNodes[routeResult.routeNodes.length - 1];
     const favoriteData = {
-      route_name: `${startNode.name} → ${endNode.name}`,
+      route_name: [startNode.name, ...routeResult.waypoints.map(getPointName), endNode.name]
+        .join(" → ").slice(0, 255),
       start_point_name: startNode.name,
       end_point_name: endNode.name,
       distance_km: routeResult.distance,
@@ -375,6 +440,7 @@ function App() {
       path: {
         start_id: routeResult.startPointId,
         end_id: routeResult.endPointId,
+        waypoints: routeResult.waypoints.map((point) => point.id),
         node_ids: routeResult.pathIds,
       },
     };
@@ -430,15 +496,23 @@ function App() {
     }
     const start = starts[0];
     const end = ends[0];
+    const savedWaypoints = (savedPath?.waypoints || []).map((id) =>
+      allSearchPoints.find((point) => point.id === id),
+    );
+    if (savedWaypoints.some((point) => !point)) {
+      throw new Error("Nie można odnaleźć punktu pośredniego zapisanej trasy.");
+    }
     const savedCriterion = route.criterion || "time";
     selectStartPoint(start);
     selectEndPoint(end);
+    setWaypoints(savedWaypoints.map(makeWaypoint));
     setCriterion(savedCriterion);
     setActiveTab("plan");
     scrollToPlanner();
     await calculateRoute({
       startOverride: start.id,
       endOverride: end.id,
+      waypointsOverride: savedWaypoints.map((point) => point.id),
       criterionOverride: savedCriterion,
     });
   }
@@ -451,7 +525,7 @@ function App() {
 
       setProfile({
         age_years: data.age_years || "",
-        experience_level: data.experience_level || "",
+        experience_level: data.experience_level || DEFAULT_EXPERIENCE_LEVEL,
         route_preference: data.route_preference || "",
         prefer_shelters: Boolean(data.prefer_shelters),
       });
@@ -587,12 +661,9 @@ function App() {
                     })
                   }
                 >
-                  <option value="">Automatycznie według wieku</option>
-                  <option value="beginner">Początkujący</option>
+                  <option value="beginner">Podstawowy</option>
                   <option value="intermediate">Średniozaawansowany</option>
                   <option value="advanced">Zaawansowany</option>
-                  <option value="expert">Ekspert</option>
-                  <option value="senior">Senior</option>
                 </select>
               </label>
 
@@ -654,6 +725,7 @@ function App() {
               routeResult={routeResult}
               onSetStart={selectStartPoint}
               onSetEnd={selectEndPoint}
+              onAppendRoutePoint={!endId || waypoints.length < MAX_WAYPOINTS ? appendRoutePoint : undefined}
             />
           </div>
 
@@ -671,6 +743,15 @@ function App() {
               activeSearch={activeSearch}
               filteredStartNodes={filteredStartNodes}
               filteredEndNodes={filteredEndNodes}
+              waypoints={waypoints}
+              waypointSuggestions={filterPoints(
+                allSearchPoints, waypoints.find((point) => point.key === activeSearch)?.search ?? "",
+              )}
+              canAppendRoutePoint={Boolean(endId) && waypoints.length < MAX_WAYPOINTS}
+              onAppendRoutePoint={() => appendRoutePoint()}
+              onWaypointFocus={setActiveSearch}
+              onWaypointChange={updateWaypoint}
+              onRemoveRoutePoint={removeRoutePoint}
               criterion={criterion}
               routeResult={routeResult}
               onStartFocus={() => {
@@ -679,7 +760,7 @@ function App() {
               onEndFocus={() => {
                 setActiveSearch("end");
               }}
-              onBlurSearch={() => setTimeout(() => setActiveSearch(null), 150)}
+              onBlurSearch={() => setActiveSearch(null)}
               onStartSearchChange={(value) => {
                 setStartSearch(value);
                 setStartId("");

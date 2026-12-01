@@ -16,7 +16,6 @@ from models.experience_config import (
     apply_shelter_preference,
     criterion_from_route_preference,
     get_limits,
-    infer_experience_level,
 )
 from routes.map_routes import (
     map_bp,
@@ -74,18 +73,14 @@ CLASSIC_ALGORITHMS = (
 
 
 class ExperienceConfigTests(unittest.TestCase):
-    def test_declared_experience_has_priority_over_every_age_band(self):
-        self.assertEqual(infer_experience_level(15, "advanced"), "advanced")
-        self.assertEqual(infer_experience_level(70, "expert"), "expert")
-        self.assertEqual(infer_experience_level(70, "beginner"), "beginner")
+    def test_legacy_experience_levels_map_to_current_profiles(self):
+        self.assertEqual(get_limits("expert")["experience_level"], "advanced")
+        self.assertEqual(get_limits("senior")["experience_level"], "beginner")
 
-    def test_age_selects_only_automatic_experience_levels(self):
-        self.assertEqual(infer_experience_level(19, ""), "beginner")
-        self.assertEqual(infer_experience_level(20, ""), "intermediate")
-        self.assertEqual(infer_experience_level(40, ""), "intermediate")
-        self.assertEqual(infer_experience_level(64, ""), "intermediate")
-        self.assertEqual(infer_experience_level(65, ""), "senior")
-        self.assertEqual(infer_experience_level(None, ""), "intermediate")
+    def test_missing_experience_defaults_to_intermediate(self):
+        for level in ("", None):
+            with self.subTest(level=level):
+                self.assertEqual(get_limits(level)["experience_level"], "intermediate")
 
     def test_advanced_profile_has_no_hard_route_limits(self):
         limits = get_limits("advanced")
@@ -345,7 +340,7 @@ class CustomProfileTests(unittest.TestCase):
         )
 
     def test_all_required_profiles_work(self):
-        for level in ("beginner", "intermediate", "expert"):
+        for level in ("beginner", "intermediate", "advanced"):
             with self.subTest(level=level):
                 result = calculate_custom(
                     NODES,
@@ -383,7 +378,7 @@ class CustomProfileTests(unittest.TestCase):
         self.assertEqual(result["recommendation_status"], "recommended")
         self.assertTrue(result["profile_evaluation"]["within_safety_limits"])
 
-    def test_beginner_and_expert_choose_different_routes(self):
+    def test_beginner_and_advanced_choose_different_routes(self):
         beginner = calculate_custom(
             NODES,
             EDGES,
@@ -393,20 +388,20 @@ class CustomProfileTests(unittest.TestCase):
             get_limits("beginner"),
             points=POINTS,
         )
-        expert = calculate_custom(
+        advanced = calculate_custom(
             NODES,
             EDGES,
             "A",
             "D",
             "distance",
-            get_limits("expert"),
+            get_limits("advanced"),
             points=POINTS,
         )
 
         self.assertEqual(beginner["path"], ["A", "C", "D"])
-        self.assertEqual(expert["path"], ["A", "B", "D"])
+        self.assertEqual(advanced["path"], ["A", "B", "D"])
         self.assertEqual(beginner["totals"]["shelters_count"], 1)
-        self.assertEqual(expert["totals"]["shelters_count"], 0)
+        self.assertEqual(advanced["totals"]["shelters_count"], 0)
 
     def test_safe_detour_wins_over_preferred_detour_limit(self):
         baseline = calculate_dijkstra(NODES, EDGES, "A", "D", "distance")
@@ -634,6 +629,28 @@ class RouteEndpointTests(unittest.TestCase):
         )
 
 
+    def test_round_trip_visits_waypoints_in_order(self):
+        itinerary = {
+            "start": "start-poi",
+            "end": "start-poi",
+            "waypoints": ["shelter/C", "end-poi"],
+            "criterion": "distance",
+        }
+        with patch("routes.map_routes.load_routing_context", return_value=self.routing_context):
+            response = self.client.post("/api/route", json=itinerary)
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual([point["id"] for point in data["waypoints"]], itinerary["waypoints"])
+        self.assertEqual(len(data["routes"]), 4)
+        for route in data["routes"]:
+            with self.subTest(algorithm=route["algorithm"]):
+                path = route["path_ids"]
+                self.assertEqual((path[0], path[-1]), ("A", "A"))
+                self.assertLess(path.index("C"), path.index("D"))
+                self.assertTrue(all(left != right for left, right in zip(path, path[1:])))
+                self.assertGreater(route["distance"], 0)
+
     def test_route_endpoint_returns_all_algorithms_and_compatible_fields(self):
         with patch(
             "routes.map_routes.load_routing_context",
@@ -843,7 +860,7 @@ class RouteEndpointTests(unittest.TestCase):
         database_module.get_user_profile = lambda _user_id: {
             "user_id": 9,
             "age_years": 70,
-            "experience_level": "expert",
+            "experience_level": "advanced",
             "route_preference": "najłatwiejsza",
             "prefer_shelters": False,
         }
@@ -874,7 +891,7 @@ class RouteEndpointTests(unittest.TestCase):
         )
         self.assertEqual(
             custom["profile_evaluation"]["experience_level"],
-            "expert",
+            "advanced",
         )
 
     def test_difficult_route_keeps_requested_destination(self):

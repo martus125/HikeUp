@@ -12,14 +12,18 @@ export function SearchInput({
   onSelect,
 }) {
   return (
-    <div className="search-field">
+    <div
+      className="search-field"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onBlur();
+      }}
+    >
       <label>{label}</label>
       <input
         type="text"
         value={value}
         placeholder="Wpisz nazwę punktu"
         onFocus={onFocus}
-        onBlur={onBlur}
         onChange={(event) => onChange(event.target.value)}
       />
 
@@ -29,10 +33,8 @@ export function SearchInput({
             <button
               key={point.id}
               type="button"
-              onMouseDown={(event) => {
-                event.preventDefault();
-                onSelect(point);
-              }}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onSelect(point)}
             >
               <span>{getPointName(point)}</span>
               <small>

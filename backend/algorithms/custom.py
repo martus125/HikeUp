@@ -419,5 +419,6 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         criterion=criterion, route_weight=selected["route_weight"],
         profile_evaluation=evaluation, warnings=evaluation["warnings"], extra=extra,
         metrics={**metrics.as_dict(), "detour_ratio": evaluation["detour_ratio"],
+                 "shortest_distance_km": baseline_distance,
                  "candidate_count": len(candidates)},
     )

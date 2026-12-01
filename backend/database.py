@@ -5,6 +5,8 @@ import psycopg2
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from models.experience_config import normalize_saved_experience_level
+
 load_dotenv()
 
 
@@ -147,7 +149,7 @@ def verify_user(email, password):
                 "id": user_id,
                 "name": name,
                 "email": email,
-                "experience_level": experience_level,
+                "experience_level": normalize_saved_experience_level(experience_level),
             },
         }
     except Exception as error:
@@ -297,7 +299,7 @@ def get_user_profile(user_id):
             return {
                 "user_id": profile[0],
                 "age_years": profile[1],              # ← ZMIANA
-                "experience_level": profile[2] or "",
+                "experience_level": normalize_saved_experience_level(profile[2]) or "",
                 "route_preference": profile[3] or "",
                 "prefer_shelters": bool(profile[4]),
             }
@@ -334,7 +336,7 @@ def update_user_profile(
     Args:
         user_id: int - ID użytkownika
         age_years: int lub None - wiek użytkownika
-        experience_level: str - poziom doświadczenia (beginner/intermediate/advanced/expert/senior)
+        experience_level: str - poziom doświadczenia (beginner/intermediate/advanced)
         route_preference: str - preferowany typ trasy
         prefer_shelters: bool - czy preferować rozsądne warianty przy schronisku
     
@@ -419,7 +421,16 @@ def find_auth_session(token_hash):
             row = cursor.fetchone()
     if row is None:
         return None
-    return {"user": dict(zip(("id", "name", "email", "experience_level"), row[:4])), "csrf_token": row[4]}
+    user_id, name, email, experience_level, csrf_token = row
+    return {
+        "user": {
+            "id": user_id,
+            "name": name,
+            "email": email,
+            "experience_level": normalize_saved_experience_level(experience_level),
+        },
+        "csrf_token": csrf_token,
+    }
 
 
 def delete_auth_session(token_hash):

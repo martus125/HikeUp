@@ -2,13 +2,39 @@
 import { getCharacteristicRoutePoints } from "../utils/points";
 import { SearchInput } from "./SearchInput";
 
+function RoutePointInput({ onRemove, removeLabel, ...searchProps }) {
+  if (!onRemove) return <SearchInput {...searchProps} />;
+
+  return (
+    <div className="waypoint-row">
+      <SearchInput {...searchProps} />
+      <button
+        type="button"
+        className="waypoint-remove"
+        aria-label={removeLabel}
+        onClick={onRemove}
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
 export function PlannerPanel({
   loadingGraph,
+  loadingRoutes,
   startSearch,
   endSearch,
   activeSearch,
   filteredStartNodes,
   filteredEndNodes,
+  waypoints,
+  waypointSuggestions,
+  canAppendRoutePoint,
+  onAppendRoutePoint,
+  onWaypointFocus,
+  onWaypointChange,
+  onRemoveRoutePoint,
   criterion,
   routeResult,
   onStartFocus,
@@ -33,7 +59,7 @@ export function PlannerPanel({
         niezależnie od daty. Dane OSM nie potwierdzają bieżącego otwarcia szlaków.
       </p>
 
-      <SearchInput
+      <RoutePointInput
         label="A"
         value={startSearch}
         suggestions={filteredStartNodes}
@@ -42,9 +68,27 @@ export function PlannerPanel({
         onBlur={onBlurSearch}
         onChange={onStartSearchChange}
         onSelect={onStartSelect}
+        onRemove={waypoints.length > 0 ? () => onRemoveRoutePoint("start") : undefined}
+        removeLabel="Usuń punkt startowy"
       />
 
-      <SearchInput
+      {waypoints.map((point, index) => (
+        <RoutePointInput
+          key={point.key}
+          label={`Punkt pośredni ${index + 1}`}
+          value={point.search}
+          suggestions={waypointSuggestions}
+          isActive={activeSearch === point.key}
+          onFocus={() => onWaypointFocus(point.key)}
+          onBlur={onBlurSearch}
+          onChange={(value) => onWaypointChange(point.key, "", value)}
+          onSelect={(selected) => onWaypointChange(point.key, selected.id, selected.name)}
+          onRemove={() => onRemoveRoutePoint(point.key)}
+          removeLabel={`Usuń punkt pośredni ${index + 1}`}
+        />
+      ))}
+
+      <RoutePointInput
         label="B"
         value={endSearch}
         suggestions={filteredEndNodes}
@@ -53,7 +97,18 @@ export function PlannerPanel({
         onBlur={onBlurSearch}
         onChange={onEndSearchChange}
         onSelect={onEndSelect}
+        onRemove={waypoints.length > 0 ? () => onRemoveRoutePoint("end") : undefined}
+        removeLabel="Usuń punkt docelowy"
       />
+
+      <button
+        type="button"
+        className="secondary-button"
+        onClick={onAppendRoutePoint}
+        disabled={!canAppendRoutePoint}
+      >
+        Dodaj kolejny punkt
+      </button>
 
       <label className="criterion-label">
         Kryterium trasy
@@ -65,7 +120,7 @@ export function PlannerPanel({
         </select>
       </label>
 
-      <button className="primary-button" onClick={onCalculateRoute}>
+      <button className="primary-button" onClick={onCalculateRoute} disabled={loadingRoutes}>
         Wyznacz trasę
       </button>
 

@@ -53,14 +53,27 @@ def profile_data(data):
     return age, level, preference, shelters
 
 
+MAX_WAYPOINTS = 5
+
+
+def itinerary_ids(data, start_key, end_key):
+    start = text(data.get(start_key), "Punkt początkowy")
+    end = text(data.get(end_key), "Punkt końcowy")
+    waypoints = data.get("waypoints", [])
+    if not isinstance(waypoints, list) or len(waypoints) > MAX_WAYPOINTS:
+        raise ValidationError(f"Trasa może mieć najwyżej {MAX_WAYPOINTS} punktów pośrednich.")
+    points = [start, *(text(point, "Punkt pośredni") for point in waypoints), end]
+    if any(left == right for left, right in zip(points, points[1:])):
+        raise ValidationError("Kolejne punkty trasy muszą być różne.")
+    return points
+
+
 def route_input(data):
     """Sprawdza punkty i kryterium; tożsamość pochodzi wyłącznie z sesji."""
-    start = text(data.get("start"), "Punkt początkowy")
-    end = text(data.get("end"), "Punkt końcowy")
-    if start == end:
-        raise ValidationError("Punkt początkowy i końcowy nie mogą być takie same.")
+    points = itinerary_ids(data, "start", "end")
     if "criterion" in data and data["criterion"] is not None:
         validate_criterion(data["criterion"])
+    return points
 
 
 def favorite_data(data):
@@ -80,15 +93,14 @@ def favorite_data(data):
     path = data.get("path")
     if not isinstance(path, dict):
         raise ValidationError("Ścieżka musi być obiektem zawierającym start_id, end_id i node_ids.")
-    start = text(path.get("start_id"), "Identyfikator startu")
-    end = text(path.get("end_id"), "Identyfikator celu")
-    if start == end:
-        raise ValidationError("Start i cel muszą być różne.")
+    start, *waypoints, end = itinerary_ids(path, "start_id", "end_id")
     ids = path.get("node_ids")
     if not isinstance(ids, list) or not 2 <= len(ids) <= 200_000:
         raise ValidationError("Ścieżka musi zawierać od 2 do 200000 identyfikatorów węzłów.")
     ids = [text(node, "Identyfikator węzła") for node in ids]
     result["path"] = {"start_id": start, "end_id": end, "node_ids": ids}
+    if waypoints:
+        result["path"]["waypoints"] = waypoints
     return result
 
 
@@ -103,6 +115,11 @@ def saved_path_exists(path, context):
     if (resolve_routing_node(start, context.nodes, context.node_ids) != ids[0]
             or resolve_routing_node(end, context.nodes, context.node_ids) != ids[-1]):
         raise ValidationError("Końce ścieżki nie odpowiadają wybranym punktom.")
+    interior = iter(ids[1:-1])
+    for point_id in path.get("waypoints", []):
+        node_id = resolve_routing_node(context.points_by_id.get(point_id), context.nodes, context.node_ids)
+        if node_id is None or node_id not in interior:
+            raise ValidationError("Ścieżka nie przechodzi przez wybrane punkty pośrednie w podanej kolejności.")
     if any(not any(item["node"] == end for item in context.graph.get(start, []))
            for start, end in zip(ids, ids[1:])):
         raise ValidationError("Ścieżka zawiera niepołączone węzły.")

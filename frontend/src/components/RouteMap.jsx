@@ -114,6 +114,7 @@ export function RouteMap({
   routeResult,
   onSetStart,
   onSetEnd,
+  onAppendRoutePoint,
 }) {
   const algorithmRoutes =
     Array.isArray(routeResult?.routes) && routeResult.routes.length > 0
@@ -205,6 +206,9 @@ export function RouteMap({
             <div className="popup-actions">
               <button onClick={() => onSetStart(node)}>Ustaw jako A</button>
               <button onClick={() => onSetEnd(node)}>Ustaw jako B</button>
+              {onAppendRoutePoint && (
+                <button onClick={() => onAppendRoutePoint(node)}>Dodaj na końcu trasy</button>
+              )}
             </div>
           </Popup>
         </Marker>

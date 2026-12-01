@@ -52,6 +52,7 @@ export async function fetchPoints() {
 export async function fetchRoute({
   start,
   end,
+  waypoints,
   criterion,
 }) {
   return request("/api/route", {
@@ -62,6 +63,7 @@ export async function fetchRoute({
     body: JSON.stringify({
       start,
       end,
+      waypoints,
       criterion,
     }),
   });

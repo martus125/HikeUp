@@ -137,6 +137,23 @@ button {
   margin-bottom: 16px;
 }
 
+.waypoint-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.waypoint-remove {
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid #d5ded5;
+  border-radius: 8px;
+  background: #fff;
+  color: #294d3a;
+  font-size: 1.3rem;
+}
+
 .search-field label,
 .criterion-label {
   display: block;
@@ -208,6 +225,7 @@ button {
 
 .popup-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 }

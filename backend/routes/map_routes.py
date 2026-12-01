@@ -7,13 +7,13 @@ import time
 from algorithms.dijkstra import calculate_route as calculate_dijkstra
 from algorithms.astar import calculate_route as calculate_astar
 from algorithms.greedy import calculate_route as calculate_greedy
-from algorithms.custom import calculate_route as calculate_custom_hikeup
+from algorithms.custom import calculate_route as calculate_custom_hikeup, evaluate_route_profile
+from algorithms.common import SearchMetrics, build_algorithm_result, calculate_route_totals
 from algorithms.weights import validate_criterion
 from models.experience_config import (
     apply_shelter_preference,
     criterion_from_route_preference,
     get_limits,
-    infer_experience_level,
 )
 
 from services.map_service import (
@@ -286,75 +286,135 @@ def load_route_profile():
         return {}, False
 
 
+def combine_route_legs(key, legs, stops, context, criterion, limits, personalized):
+    path = list(legs[0]["path"])
+    stop_indexes = [0, len(path) - 1]
+    for leg in legs[1:]:
+        path.extend(leg["path"][1:])
+        stop_indexes.append(len(path) - 1)
+
+    totals = calculate_route_totals(
+        path, context.edges, context.nodes, context.points,
+        edge_map=context.edges_by_nodes, node_lookup=context.nodes_by_id,
+    )
+    metrics = {
+        field: sum(leg["metrics"].get(field, 0) for leg in legs)
+        for field in SearchMetrics().as_dict()
+    }
+    evaluation, extra = {}, {}
+    if key == "custom_hikeup":
+        extra["personalization_enabled"] = personalized
+        if personalized:
+            shortest = sum(leg["metrics"]["shortest_distance_km"] for leg in legs)
+            evaluation = evaluate_route_profile(
+                path, totals, context.edges_by_nodes, limits,
+                totals["distance_km"] / shortest if shortest else None,
+            )
+            extra["recommendation_status"] = (
+                "recommended"
+                if evaluation["within_safety_limits"] and evaluation["reasonable_detour"]
+                else "difficult_route"
+            )
+            evaluation["shelter_preference_enabled"] = limits["prefer_shelters"]
+            evaluation["shelter_preference_matched"] = any(
+                leg["profile_evaluation"].get("shelter_preference_matched") for leg in legs
+            )
+        else:
+            extra["recommendation_status"] = "unpersonalized"
+            evaluation = legs[0]["profile_evaluation"]
+
+    result = build_algorithm_result(
+        key, path, totals, metrics, criterion, sum(leg["route_weight"] for leg in legs),
+        profile_evaluation=evaluation, warnings=evaluation.get("warnings"), extra=extra,
+    )
+    return result, list(zip(stop_indexes[1:-1], stops[1:-1]))
+
+
 @map_bp.route("/route", methods=["POST"])
 def route():
     """Wyznacza cztery warianty dla ID startu, celu i opcjonalnego kryterium."""
     try:
         data = request.get_json() or {}
         try:
-            route_input(data)
+            stop_ids = route_input(data)
         except (ValidationError, ValueError) as error:
             return jsonify(success=False, message=str(error)), 400
 
-        start, end = data["start"], data["end"]
         profile, personalization_enabled = load_route_profile()
         criterion = data.get("criterion") or criterion_from_route_preference(
             profile.get("route_preference"), default="time",
         )
         validate_criterion(criterion)
-        experience = infer_experience_level(profile.get("age_years"), profile.get("experience_level"))
         user_limits = apply_shelter_preference(
-            get_limits(experience), profile.get("prefer_shelters", False),
+            get_limits(profile.get("experience_level")),
+            profile.get("prefer_shelters", False),
         )
 
         context_was_cached = routing_context_is_cached()
         context_start_time = time.perf_counter()
         context = load_routing_context()
         context_load_time_ms = round((time.perf_counter() - context_start_time) * 1000, 3)
-        start_point = context.points_by_id.get(start)
-        end_point = context.points_by_id.get(end)
-        if start_point is None or end_point is None:
+        stops = [context.points_by_id.get(point_id) for point_id in stop_ids]
+        if any(point is None for point in stops):
             return jsonify(success=False, message=(
                 "Wybrany punkt nie istnieje lub nie jest dostępny do planowania. "
                 "Wybierz punkt z aktualnej listy przy sieci szlaków."
             )), 404
 
-        routing_start = resolve_routing_node(start_point, context.nodes, context.node_ids)
-        routing_end = resolve_routing_node(end_point, context.nodes, context.node_ids)
-        if routing_start is None or routing_end is None:
+        start_point, *waypoints, end_point = stops
+        routing_stops = [
+            resolve_routing_node(point, context.nodes, context.node_ids) for point in stops
+        ]
+        if any(node is None for node in routing_stops):
             return jsonify(success=False, message=(
                 "Nie znaleziono pobliskiego węzła szlaku dla wybranych punktów. "
                 "Nie można wyznaczyć trasy do odległego miejsca poza siecią."
             )), 404
 
-        routes, algorithm_results, algorithm_errors = [], {}, {}
+        legs = list(zip(routing_stops, routing_stops[1:]))
+        if waypoints and any(left == right for left, right in legs):
+            return jsonify(success=False, message="Kolejne punkty prowadzą do tego samego węzła szlaku."), 400
+
+        routes, algorithm_legs, algorithm_errors = [], {}, {}
         for config in ROUTE_ALGORITHMS:
             key = config["key"]
             try:
-                arguments = (context.nodes, context.edges, routing_start, routing_end, criterion)
-                if key == "custom_hikeup":
+                results = []
+                dijkstra_legs = algorithm_legs.get("dijkstra")
+                for index, (left, right) in enumerate(legs):
+                    options = {"points": context.points, "routing_context": context}
+                    if key == "custom_hikeup":
+                        options.update(
+                            user_limits=user_limits,
+                            baseline_route=dijkstra_legs[index] if dijkstra_legs else None,
+                            personalization_enabled=personalization_enabled,
+                        )
                     result = config["function"](
-                        *arguments, user_limits=user_limits,
-                        baseline_route=algorithm_results.get("dijkstra"),
-                        points=context.points, routing_context=context,
-                        personalization_enabled=personalization_enabled,
+                        context.nodes, context.edges, left, right, criterion, **options,
                     )
-                else:
-                    result = config["function"](
-                        *arguments, points=context.points, routing_context=context,
-                    )
-                if result is None:
-                    algorithm_errors[key] = "Nie znaleziono trasy."
+                    if result is None:
+                        algorithm_errors[key] = f"Nie znaleziono trasy dla etapu {index + 1}."
+                        break
+                    if not isinstance(result, dict) or "path" not in result:
+                        raise TypeError("Algorytm musi zwrócić słownik z polem 'path'.")
+                    results.append(result)
+                if len(results) != len(legs):
                     continue
-                if not isinstance(result, dict) or "path" not in result:
-                    raise TypeError("Algorytm musi zwrócić słownik z polem 'path'.")
-                algorithm_results[key] = result
-                routes.append(build_single_route_response(
+                algorithm_legs[key] = results
+                result, stop_positions = results[0], []
+                if waypoints:
+                    result, stop_positions = combine_route_legs(
+                        key, results, stops, context, criterion, user_limits, personalization_enabled,
+                    )
+                response = build_single_route_response(
                     algorithm_key=key, algorithm_label=config["label"], route_result=result,
                     routing_nodes=context.nodes, routing_edges=context.edges,
                     start_point=start_point, end_point=end_point, criterion=criterion,
                     node_lookup=context.nodes_by_id,
-                ))
+                )
+                for index, point in stop_positions:
+                    response["path"][index]["name"] = point["name"]
+                routes.append(response)
             except Exception as error:
                 algorithm_errors[key] = str(error)
                 current_app.logger.exception("Błąd algorytmu %s", key)
@@ -374,7 +434,7 @@ def route():
         return jsonify(
             success=True, routes=routes, algorithm_errors=algorithm_errors,
             start_point=start_point, end_point=end_point,
-            routing_start=routing_start, routing_end=routing_end, criterion=criterion,
+            waypoints=waypoints, routing_start=routing_stops[0], routing_end=routing_stops[-1], criterion=criterion,
             personalization_enabled=personalization_enabled,
             preprocessing_metrics={
                 "routing_context_load_ms": context_load_time_ms,

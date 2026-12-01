@@ -144,7 +144,7 @@ Enumeracji nie uruchamiać na całej sieci Tatr. Liczba ścieżek może rosnąć
 3. Dobierać pary z listy dostępnych POI, ze stałym ziarnem losowania i zróżnicowaniem rejonów. Niedostępne połączenia odnotować; do próby wydajnościowej można dobierać kolejne według jawnej reguły. Osobną próbę nieosiągalnych celów zachować jako test funkcjonalny.
 4. Dla 24 par zbadać cztery kryteria. Trzy metody klasyczne dają 288 konfiguracji. Custom dla pięciu profili, początkowo bez schronisk, daje 480 konfiguracji. Łącznie 768 konfiguracji jakościowych.
 5. Preferencję schronisk włączyć w osobnym badaniu sparowanym, np. 8 par × 2 profile × tryb włączony/wyłączony, przy stałym kryterium. Dobór powinien obejmować różne możliwości dojścia do schroniska, a nie tylko sukcesy algorytmu.
-6. Przeprowadzić pilotaż czasu na kilku konfiguracjach. Do właściwych pomiarów wybrać z góry podzbiór 12 par, dwa kryteria (`distance`, `time`), trzy metody klasyczne i Custom dla beginner oraz expert. To 120 konfiguracji czasowych. Wykonać 3 przebiegi rozgrzewające i 20 pomiarów każdej konfiguracji; kolejność zmieniać według ustalonego ziarna. Jeżeli pilotaż wymusi zmniejszenie liczby powtórzeń, ustalić ją przed pomiarem końcowym i jawnie podać.
+6. Przeprowadzić pilotaż czasu na kilku konfiguracjach. Do właściwych pomiarów wybrać z góry podzbiór 12 par, dwa kryteria (`distance`, `time`), trzy metody klasyczne i Custom dla beginner oraz advanced. To 120 konfiguracji czasowych. Wykonać 3 przebiegi rozgrzewające i 20 pomiarów każdej konfiguracji; kolejność zmieniać według ustalonego ziarna. Jeżeli pilotaż wymusi zmniejszenie liczby powtórzeń, ustalić ją przed pomiarem końcowym i jawnie podać.
 
 Te liczby są projektem badania, nie przeprowadzonym eksperymentem. Powtórzenia czasu dla tej samej trasy nie są nowymi niezależnymi przypadkami jakościowymi.
 
@@ -201,7 +201,7 @@ Rozdzielić dwa pytania:
 
 Względną różnicę dystansu można podać jako `100 * (L_HikeUp - L_ref) / L_ref`. Jest to różnica względem serwisu, a nie błąd wobec prawdy terenowej. Podobnie dla modelowego czasu i podejścia. Nie ustalać arbitralnie, że różnica poniżej 5% dowodzi poprawności. Wyjaśnić pochodzenie danych i ograniczenia obu modeli.
 
-Brak porównywalnego przebiegu również jest wynikiem. Serwis zewnętrzny nie stanowi wzorca „idealnej trasy dla seniora”, jeśli nie realizuje takiego samego modelu. Ten eksperyment może być ręczny; nie wymaga automatyzowania obcego serwisu ani płatnej integracji.
+Brak porównywalnego przebiegu również jest wynikiem. Serwis zewnętrzny nie stanowi wzorca „idealnej trasy dla wybranego profilu”, jeśli nie realizuje takiego samego modelu. Ten eksperyment może być ręczny; nie wymaga automatyzowania obcego serwisu ani płatnej integracji.
 
 ## 8. Powtarzalność i minimalny pakiet dowodowy
 

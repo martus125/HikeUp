@@ -388,27 +388,143 @@ button {
   align-self: start;
 }
 
-.auth-modal .profile-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 14px;
+.profile-backdrop {
+  background: rgb(12 28 22 / 58%);
+}
+
+.profile-modal {
+  position: relative;
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(18px, 5vw, 32px);
+  border: 1px solid #e0e9e2;
+  border-radius: 24px;
+  background: #fff;
+  color: #172b22;
+  box-shadow: 0 24px 70px rgb(12 28 22 / 30%);
+}
+
+.profile-modal h2 {
+  margin: 0 44px 24px 0;
+  font-size: clamp(1.5rem, 5vw, 1.875rem);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.profile-modal .modal-close {
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: #edf3ee;
+  color: #294d3a;
+  line-height: 1;
   cursor: pointer;
 }
 
-.auth-modal .profile-checkbox input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  flex: 0 0 auto;
-  accent-color: #244f2b;
+.profile-form {
+  display: grid;
+  gap: 16px;
 }
 
-.profile-field-help {
-  margin: -6px 0 4px;
-  color: #526052;
-  font-size: 0.84rem;
-  line-height: 1.4;
+.profile-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.profile-form input[type="number"],
+.profile-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #cbd9ce;
+  border-radius: 12px;
+  background: #f7faf7;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.profile-form .profile-checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid #e0e9e2;
+  border-radius: 12px;
+  background: #edf3ee;
+  cursor: pointer;
+}
+
+.profile-checkbox input {
+  display: grid;
+  align-items: center;
+  appearance: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid #62796a;
+  border-radius: 99px;
+  background: #62796a;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.profile-checkbox input::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.profile-checkbox input:checked {
+  justify-items: end;
+  border-color: #225740;
+  background: #225740;
+}
+
+.profile-submit {
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #225740;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.profile-submit:hover {
+  background: #193f30;
+}
+
+.profile-modal :focus-visible {
+  outline: 2px solid #287454;
+  outline-offset: 3px;
+}
+
+.profile-error {
+  margin: 12px 0 0;
+  color: #a42626;
+}
+
+@media (forced-colors: active) {
+  .profile-checkbox input::before {
+    background: ButtonText;
+  }
 }
 .algorithm-legend {
   display: grid;

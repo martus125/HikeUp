@@ -538,10 +538,17 @@ function App() {
       )}
 
       {showUserPanel && user && (
-        <div className="modal-backdrop">
-          <div className="auth-modal">
+        <div className="modal-backdrop profile-backdrop">
+          <div
+            className="profile-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-title"
+          >
             <button
+              type="button"
               className="modal-close"
+              aria-label="Zamknij profil"
               onClick={() => {
                 setShowUserPanel(false);
                 setProfileMessage("");
@@ -550,11 +557,11 @@ function App() {
               ×
             </button>
 
-            <h2>Panel użytkownika</h2>
+            <h2 id="profile-title">Twój profil</h2>
 
-            <form className="auth-form" onSubmit={handleSaveProfile}>
+            <form className="profile-form" onSubmit={handleSaveProfile}>
               <label>
-                Wiek (lata):
+                Wiek (lata)
                 <input
                   type="number"
                   min="1"
@@ -566,12 +573,11 @@ function App() {
                       age_years: event.target.value,
                     })
                   }
-                  placeholder="np. 25"
                 />
               </label>
 
               <label>
-                Poziom doświadczenia:
+                Poziom doświadczenia
                 <select
                   value={profile.experience_level}
                   onChange={(event) =>
@@ -581,22 +587,17 @@ function App() {
                     })
                   }
                 >
-                  <option value="">-- Wybierz --</option>
+                  <option value="">Automatycznie według wieku</option>
                   <option value="beginner">Początkujący</option>
                   <option value="intermediate">Średniozaawansowany</option>
                   <option value="advanced">Zaawansowany</option>
                   <option value="expert">Ekspert</option>
                   <option value="senior">Senior</option>
                 </select>
-                <p className="profile-field-help">
-                  Bez ręcznego wyboru poziom zostanie dobrany z wieku: poniżej
-                  20 lat — początkujący, 20–64 — średniozaawansowany, od 65 lat
-                  — senior. Poziomy zaawansowany i ekspert wybiera się ręcznie.
-                </p>
               </label>
 
               <label>
-                Preferowana trasa:
+                Preferowana trasa
                 <select
                   value={profile.route_preference}
                   onChange={(event) =>
@@ -606,7 +607,7 @@ function App() {
                     })
                   }
                 >
-                  <option value="">-- Wybierz --</option>
+                  <option value="">Wybierz trasę</option>
                   <option value="najkrótsza">Najkrótsza</option>
                   <option value="najszybsza">Najszybsza</option>
                   <option value="najłatwiejsza">Najłatwiejsza</option>
@@ -617,8 +618,10 @@ function App() {
               </label>
 
               <label className="profile-checkbox">
+                <span>Trasa przez schronisko</span>
                 <input
                   type="checkbox"
+                  role="switch"
                   checked={profile.prefer_shelters}
                   onChange={(event) =>
                     setProfile({
@@ -627,22 +630,16 @@ function App() {
                     })
                   }
                 />
-                <span>Chcę trasę przez schronisko</span>
               </label>
-              <p className="profile-field-help">
-                Custom HikeUp wybierze przejście przez schronisko przy dodatkowym
-                wysiłku do 10% więcej dystansu, do 15% i maksymalnie
-                20 minut więcej marszu oraz do 100 m więcej podejścia, bez wzrostu
-                trudności ani maksymalnego nachylenia względem wariantu bez tej
-                preferencji. Trasa przekraczająca limity profilu pozostaje wymagająca.
-              </p>
 
-              <button type="submit" className="auth-submit">
+              <button type="submit" className="profile-submit">
                 Zapisz profil
               </button>
             </form>
 
-            {profileMessage && <p className="auth-message">{profileMessage}</p>}
+            {profileMessage && (
+              <p className="profile-error" role="alert">{profileMessage}</p>
+            )}
           </div>
         </div>
       )}

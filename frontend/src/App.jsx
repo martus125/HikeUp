@@ -32,6 +32,11 @@ import {
 
 const DEFAULT_EXPERIENCE_LEVEL = "intermediate";
 const MAX_WAYPOINTS = 5;
+const CUSTOM_LIMIT_FIELDS = [
+  { key: "max_elevation_gain_m", label: "Maksymalna suma podejść (m)", min: 1, max: 10000 },
+  { key: "absolute_max_slope_percent", label: "Maksymalne nachylenie (%)", min: 5, max: 100 },
+  { key: "max_difficulty", label: "Maksymalna trudność SAC (1–6)", min: 1, max: 6 },
+];
 
 function App() {
   const [showUserPanel, setShowUserPanel] = useState(false);
@@ -40,6 +45,7 @@ function App() {
     experience_level: DEFAULT_EXPERIENCE_LEVEL,
     route_preference: "",
     prefer_shelters: false,
+    custom_limits: {},
   });
   const [profileMessage, setProfileMessage] = useState("");
 
@@ -411,6 +417,7 @@ function App() {
       experience_level: DEFAULT_EXPERIENCE_LEVEL,
       route_preference: "",
       prefer_shelters: false,
+      custom_limits: {},
     });
     setProfileMessage("");
   }
@@ -528,6 +535,7 @@ function App() {
         experience_level: data.experience_level || DEFAULT_EXPERIENCE_LEVEL,
         route_preference: data.route_preference || "",
         prefer_shelters: Boolean(data.prefer_shelters),
+        custom_limits: data.custom_limits || {},
       });
 
       if (data.route_preference) {
@@ -552,9 +560,15 @@ function App() {
         experience_level: profile.experience_level,
         route_preference: profile.route_preference,
         prefer_shelters: profile.prefer_shelters,
+        custom_limits: Object.fromEntries(
+          Object.entries(profile.custom_limits)
+            .filter(([, value]) => value !== "")
+            .map(([key, value]) => [key, Number(value)]),
+        ),
       });
 
       setCriterion(getCriterionFromPreference(profile.route_preference));
+      setRouteResult(null);
       alert(data.message || "Profil zaktualizowany!");
       setShowUserPanel(false);
       setProfileMessage("");
@@ -687,6 +701,35 @@ function App() {
                   </option>
                 </select>
               </label>
+
+              <details
+                className="profile-limits"
+                onInvalid={(event) => { event.currentTarget.open = true; }}
+              >
+                <summary>Własne limity trasy</summary>
+                <div className="profile-limit-fields">
+                  {CUSTOM_LIMIT_FIELDS.map(({ key, label, min, max }) => (
+                    <label key={key}>
+                      {label}
+                      <input
+                        type="number"
+                        min={min}
+                        max={max}
+                        step="1"
+                        placeholder="Domyślnie z profilu"
+                        value={profile.custom_limits[key] ?? ""}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setProfile((current) => ({
+                            ...current,
+                            custom_limits: { ...current.custom_limits, [key]: value },
+                          }));
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </details>
 
               <label className="profile-checkbox">
                 <span>Trasa przez schronisko</span>

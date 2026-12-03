@@ -194,7 +194,10 @@ export function PlannerPanel({
 
                 {route.profileEvaluation?.experience_level && (
                   <div className="profile-evaluation">
-                    <p>Profil: {route.profileEvaluation.experience_level}</p>
+                    <p>
+                      Profil: {route.profileEvaluation.experience_level}
+                      {Object.keys(route.profileEvaluation.custom_limits ?? {}).length > 0 && " · własne limity"}
+                    </p>
                     {route.profileEvaluation.shelters_visited_count !== undefined && (
                       <p>Węzły schronisk na trasie: {route.profileEvaluation.shelters_visited_count}</p>
                     )}

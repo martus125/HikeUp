@@ -31,6 +31,10 @@ def favorite():
     ("experience_level", []), ("route_preference", {}),
     ("route_preference", "unknown"), ("prefer_shelters", "false"),
     ("prefer_shelters", 1), ("prefer_shelters", None),
+    ("custom_limits", []), ("custom_limits", {"max_detour_ratio": 2}),
+    ("custom_limits", {"max_difficulty": True}),
+    ("custom_limits", {"absolute_max_slope_percent": 101}),
+    ("custom_limits", {"max_elevation_gain_m": 0}),
 ])
 def test_invalid_profile_never_reaches_database(auth_app, field, value):
     client = auth_app[0].test_client()
@@ -51,7 +55,40 @@ def test_valid_profile_is_normalized(auth_app, age):
         response = client.put("/api/profile", json=dict(age_years=age, experience_level="advanced",
             route_preference="najkrótsza", prefer_shelters=True), headers={"X-CSRF-Token": csrf})
     assert response.status_code == 200
-    save.assert_called_once_with(7, None if age == "" else age, "advanced", "najkrótsza", True)
+    save.assert_called_once_with(7, None if age == "" else age, "advanced", "najkrótsza", True, None)
+
+
+@pytest.mark.parametrize("limits", [{}, {"max_elevation_gain_m": 250}])
+def test_profile_passes_custom_limits_to_storage(auth_app, limits):
+    client = auth_app[0].test_client()
+    csrf = sign_in(client)
+    with patch("routes.profile_routes.update_user_profile", return_value={"success": True}) as save:
+        response = client.put(
+            "/api/profile", json={"experience_level": "advanced", "custom_limits": limits},
+            headers={"X-CSRF-Token": csrf},
+        )
+    assert response.status_code == 200
+    save.assert_called_once_with(7, None, "advanced", "", False, limits)
+
+
+def test_saved_custom_limits_change_route_recommendation(auth_app, small_context):
+    client = auth_app[0].test_client()
+    csrf = sign_in(client)
+    edge = {**small_context.edges[0], "slope_percent": 20}
+    context = build_routing_context(small_context.nodes, [edge], small_context.points)
+    profile = {"experience_level": "advanced", "custom_limits": {"absolute_max_slope_percent": 10}}
+    with patch("routes.map_routes.load_routing_context", return_value=context), patch(
+        "database.get_user_profile", return_value=profile,
+    ):
+        response = client.post(
+            "/api/route", json={"start": "A", "end": "B", "criterion": "distance"},
+            headers={"X-CSRF-Token": csrf},
+        )
+    assert response.status_code == 200
+    custom = next(route for route in response.json["routes"] if route["algorithm"] == "custom_hikeup")
+    assert custom["recommendation_status"] == "difficult_route"
+    assert custom["profile_evaluation"]["limits"]["absolute_max_slope_percent"] == 10
+    assert custom["profile_evaluation"]["limits"]["max_difficulty"] == 6
 
 
 @pytest.mark.parametrize("payload", [

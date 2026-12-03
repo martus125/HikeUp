@@ -346,7 +346,7 @@ def route():
         )
         validate_criterion(criterion)
         user_limits = apply_shelter_preference(
-            get_limits(profile.get("experience_level")),
+            get_limits(profile.get("experience_level"), profile.get("custom_limits")),
             profile.get("prefer_shelters", False),
         )
 

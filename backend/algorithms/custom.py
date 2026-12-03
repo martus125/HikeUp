@@ -169,6 +169,7 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
     route.update(steep_distance_m=round(steep_distance), max_consecutive_steep_m=round(longest_steep))
     return {
         "experience_level": user_limits.get("experience_level", "intermediate"),
+        "custom_limits": user_limits.get("custom_limits", {}),
         "detour_ratio": round(detour_ratio, 3) if detour_ratio is not None else None,
         "limits": limits, "route": route, "violations": violations,
         "safety_violations": safety_violations, "warnings": warnings,

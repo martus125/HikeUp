@@ -2,6 +2,7 @@ import json
 import os
 
 import psycopg2
+from psycopg2.extras import Json
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -39,6 +40,7 @@ def execute_schema(cursor):
             experience_level VARCHAR(100),
             route_preference VARCHAR(100),
             prefer_shelters BOOLEAN NOT NULL DEFAULT FALSE,
+            custom_limits JSONB,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
         """
@@ -79,6 +81,7 @@ def execute_schema(cursor):
     
     print("[DB] Schema tables created/verified", flush=True)
 
+    cursor.execute("ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS custom_limits JSONB;")
     cursor.execute("ALTER TABLE favorite_routes ADD COLUMN IF NOT EXISTS start_point_name VARCHAR(255);")
     cursor.execute("ALTER TABLE favorite_routes ADD COLUMN IF NOT EXISTS end_point_name VARCHAR(255);")
     cursor.execute("ALTER TABLE favorite_routes ADD COLUMN IF NOT EXISTS distance_km DOUBLE PRECISION;")
@@ -287,7 +290,7 @@ def get_user_profile(user_id):
                 cursor.execute(
                     """
                     SELECT user_id, age_years, experience_level,
-                           route_preference, prefer_shelters
+                           route_preference, prefer_shelters, custom_limits
                     FROM user_profiles
                     WHERE user_id = %s;
                     """,
@@ -302,6 +305,7 @@ def get_user_profile(user_id):
                 "experience_level": normalize_saved_experience_level(profile[2]) or "",
                 "route_preference": profile[3] or "",
                 "prefer_shelters": bool(profile[4]),
+                "custom_limits": profile[5] or {},
             }
 
         # Zwróć pusty profil jeśli nie znaleziony
@@ -311,6 +315,7 @@ def get_user_profile(user_id):
             "experience_level": "",
             "route_preference": "",
             "prefer_shelters": False,
+            "custom_limits": {},
         }
     except Exception as error:
         print(f"Błąd get_user_profile: {error}")
@@ -320,6 +325,7 @@ def get_user_profile(user_id):
             "experience_level": "",
             "route_preference": "",
             "prefer_shelters": False,
+            "custom_limits": {},
         }
 
 
@@ -329,6 +335,7 @@ def update_user_profile(
     experience_level,
     route_preference,
     prefer_shelters=False,
+    custom_limits=None,
 ):
     """
     Zapisz/aktualizuj profil użytkownika.
@@ -369,14 +376,16 @@ def update_user_profile(
                         experience_level,
                         route_preference,
                         prefer_shelters,
+                        custom_limits,
                         updated_at
                     )
-                    VALUES (%s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                    VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
                     ON CONFLICT (user_id) DO UPDATE SET
                         age_years = EXCLUDED.age_years,
                         experience_level = EXCLUDED.experience_level,
                         route_preference = EXCLUDED.route_preference,
                         prefer_shelters = EXCLUDED.prefer_shelters,
+                        custom_limits = COALESCE(EXCLUDED.custom_limits, user_profiles.custom_limits),
                         updated_at = CURRENT_TIMESTAMP;
                     """,
                     (
@@ -385,6 +394,7 @@ def update_user_profile(
                         experience_level,
                         route_preference,
                         shelter_value,
+                        Json(custom_limits) if custom_limits is not None else None,
                     ),
                 )
 

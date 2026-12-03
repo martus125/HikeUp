@@ -6,6 +6,13 @@ from algorithms.weights import validate_criterion
 from models.experience_config import EXPERIENCE_LIMITS, ROUTE_PREFERENCE_CRITERIA
 
 
+CUSTOM_LIMIT_RANGES = {
+    "max_elevation_gain_m": (1, 10000),
+    "absolute_max_slope_percent": (5, 100),
+    "max_difficulty": (1, 6),
+}
+
+
 class ValidationError(ValueError):
     pass
 
@@ -50,7 +57,15 @@ def profile_data(data):
     shelters = data.get("prefer_shelters", False)
     if type(shelters) is not bool:
         raise ValidationError("Preferencja schronisk musi mieć wartość true lub false.")
-    return age, level, preference, shelters
+    custom_limits = data.get("custom_limits")
+    if "custom_limits" in data:
+        if not isinstance(custom_limits, dict) or custom_limits.keys() - CUSTOM_LIMIT_RANGES.keys():
+            raise ValidationError("Nieprawidłowe pola własnych limitów.")
+        for key, value in custom_limits.items():
+            minimum, maximum = CUSTOM_LIMIT_RANGES[key]
+            if type(value) is not int or not minimum <= value <= maximum:
+                raise ValidationError(f"{key}: podaj liczbę całkowitą od {minimum} do {maximum}.")
+    return age, level, preference, shelters, custom_limits
 
 
 MAX_WAYPOINTS = 5

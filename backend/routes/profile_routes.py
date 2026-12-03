@@ -20,7 +20,7 @@ def profile_update():
     user_id = current_user_id()
     data = request.get_json() or {}
 
-    age_years, experience_level, route_preference, prefer_shelters = profile_data(data)
+    age_years, experience_level, route_preference, prefer_shelters, custom_limits = profile_data(data)
 
     result = update_user_profile(
         user_id,
@@ -28,6 +28,7 @@ def profile_update():
         experience_level,
         route_preference,
         prefer_shelters,
+        custom_limits,
     )
 
     status_code = 200 if result.get("success") else 500

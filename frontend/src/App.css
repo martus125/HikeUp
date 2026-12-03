@@ -471,6 +471,23 @@ button {
   font-size: 1rem;
 }
 
+.profile-limits {
+  border: 1px solid #e0e9e2;
+  border-radius: 12px;
+  padding: 14px 12px;
+}
+
+.profile-limits summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.profile-limit-fields {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
 .profile-form .profile-checkbox {
   display: flex;
   align-items: center;

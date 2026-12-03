@@ -81,7 +81,7 @@ def normalize_saved_experience_level(experience_level):
     return LEGACY_EXPERIENCE_LEVELS.get(experience_level, experience_level)
 
 
-def get_limits(experience_level):
+def get_limits(experience_level, custom_limits=None):
     """
     Pobierz limity dla danego poziomu doświadczenia.
     
@@ -98,6 +98,12 @@ def get_limits(experience_level):
         else "intermediate"
     )
     limits = dict(EXPERIENCE_LIMITS[resolved_level])
+    if custom_limits:
+        limits.update(custom_limits)
+        limits["max_slope_percent"] = min(
+            limits["max_slope_percent"], limits["absolute_max_slope_percent"],
+        )
+        limits["custom_limits"] = dict(custom_limits)
     limits["experience_level"] = resolved_level
     # Parametry modelu: dopuszczalny dodatkowy wysiłek przy dojściu do schroniska.
     limits.update({

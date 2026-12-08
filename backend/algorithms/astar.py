@@ -9,7 +9,7 @@ from algorithms.common import (
     calculate_route_totals,
 )
 from algorithms.weights import edge_weight, validate_criterion
-from algorithms.heuristics import build_node_map, heuristic
+from algorithms.heuristics import build_node_map, heuristic, prepare_astar_heuristic
 
 
 def calculate_route(
@@ -50,6 +50,13 @@ def calculate_route(
     if start not in graph or end not in graph:
         return None
 
+    if routing_context is not None:
+        vectors, scales = routing_context.astar_vectors, routing_context.astar_scales
+    elif criterion in {"distance", "time"}:
+        vectors, scales = prepare_astar_heuristic(graph, nodes_by_id)
+    else:
+        vectors, scales = {}, {}
+
     g_score = {
         node_id: float("inf")
         for node_id in graph
@@ -62,7 +69,7 @@ def calculate_route(
 
     g_score[start] = 0
 
-    first_priority = heuristic(start, end, nodes_by_id, criterion)
+    first_priority = heuristic(start, end, vectors, criterion, scales)
     queue = [(first_priority, 0.0, start)]
     metrics.queue_pushes += 1
 
@@ -89,7 +96,7 @@ def calculate_route(
                 g_score[neighbor] = new_g_score
                 previous[neighbor] = current_node
 
-                h_score = heuristic(neighbor, end, nodes_by_id, criterion)
+                h_score = heuristic(neighbor, end, vectors, criterion, scales)
                 priority = new_g_score + h_score
 
                 heapq.heappush(

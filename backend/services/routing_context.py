@@ -11,6 +11,7 @@ from algorithms.common import (
     build_edge_map,
     build_graph,
 )
+from algorithms.heuristics import prepare_astar_heuristic
 from services.map_service import normalize_collection, load_full_map, load_points
 
 
@@ -26,6 +27,8 @@ class RoutingContext:
     edges_by_nodes: dict
     node_ids: frozenset
     points_by_id: dict
+    astar_vectors: dict
+    astar_scales: dict
 
 
 def build_routing_context(nodes, edges, points=None):
@@ -42,15 +45,20 @@ def build_routing_context(nodes, edges, points=None):
         if isinstance(point, dict) and point.get("id") is not None
     }
 
+    graph = build_graph(edges)
+    astar_vectors, astar_scales = prepare_astar_heuristic(graph, nodes_by_id)
+
     return RoutingContext(
         nodes=nodes,
         edges=edges,
         points=points,
-        graph=build_graph(edges),
+        graph=graph,
         nodes_by_id=nodes_by_id,
         edges_by_nodes=build_edge_map(edges),
         node_ids=frozenset(nodes_by_id),
         points_by_id=points_by_id,
+        astar_vectors=astar_vectors,
+        astar_scales=astar_scales,
     )
 
 

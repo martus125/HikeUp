@@ -173,7 +173,7 @@ export function RouteMap({
 
         const shiftedPositions = getShiftedRoutePositions(
           route.positions,
-          style.offsetMeters,
+          algorithmRoutes.length > 1 ? style.offsetMeters : 0,
         );
 
         return (

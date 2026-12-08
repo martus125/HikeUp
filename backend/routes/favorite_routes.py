@@ -13,7 +13,16 @@ favorites_bp = Blueprint("favorites", __name__, url_prefix="/api/favorites")
 @login_required
 def add_favorite():
     data = favorite_data(request.get_json() or {})
-    saved_path_exists(data["path"], load_routing_context())
+    context = load_routing_context()
+    path = data["path"]
+    saved_path_exists(path, context)
+    if "algorithm" in path:
+        path["positions"] = [
+            [context.nodes_by_id[node_id]["lat"], context.nodes_by_id[node_id]["lng"]]
+            for node_id in path["node_ids"]
+        ]
+        path["time_min"] = data["time_min"]
+        path["elevation_gain_m"] = data["elevation_gain_m"]
 
     user_id = current_user_id()
     route_name = data.get("route_name")
@@ -36,7 +45,7 @@ def add_favorite():
     if not result["success"]:
         return jsonify(result), 400
 
-    return jsonify(result), 201
+    return jsonify({**result, "path": path}), 201
 
 
 @favorites_bp.route("", methods=["GET"])

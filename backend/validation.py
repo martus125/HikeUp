@@ -69,6 +69,13 @@ def profile_data(data):
 
 
 MAX_WAYPOINTS = 5
+ROUTE_ALGORITHM_IDS = frozenset({"dijkstra", "astar", "greedy", "custom_hikeup"})
+
+
+def validate_algorithm(value):
+    if not isinstance(value, str) or value not in ROUTE_ALGORITHM_IDS:
+        raise ValidationError("Nieznany algorytm wyznaczania trasy.")
+    return value
 
 
 def itinerary_ids(data, start_key, end_key):
@@ -88,6 +95,8 @@ def route_input(data):
     points = itinerary_ids(data, "start", "end")
     if "criterion" in data and data["criterion"] is not None:
         validate_criterion(data["criterion"])
+    if "algorithm" in data:
+        validate_algorithm(data["algorithm"])
     return points
 
 
@@ -114,6 +123,8 @@ def favorite_data(data):
         raise ValidationError("Ścieżka musi zawierać od 2 do 200000 identyfikatorów węzłów.")
     ids = [text(node, "Identyfikator węzła") for node in ids]
     result["path"] = {"start_id": start, "end_id": end, "node_ids": ids}
+    if "algorithm" in path:
+        result["path"]["algorithm"] = validate_algorithm(path["algorithm"])
     if waypoints:
         result["path"]["waypoints"] = waypoints
     return result

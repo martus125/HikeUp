@@ -54,6 +54,7 @@ export async function fetchRoute({
   end,
   waypoints,
   criterion,
+  algorithm,
 }) {
   return request("/api/route", {
     method: "POST",
@@ -65,6 +66,7 @@ export async function fetchRoute({
       end,
       waypoints,
       criterion,
+      algorithm,
     }),
   });
 }

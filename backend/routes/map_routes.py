@@ -378,6 +378,8 @@ def route():
         routes, algorithm_legs, algorithm_errors = [], {}, {}
         for config in ROUTE_ALGORITHMS:
             key = config["key"]
+            if data.get("algorithm", key) != key:
+                continue
             try:
                 results = []
                 dijkstra_legs = algorithm_legs.get("dijkstra")

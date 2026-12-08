@@ -310,20 +310,11 @@ button {
   font-weight: 700;
 }
 
-.favorite-route {
-  position: relative;
-}
-
-.favorite-route h3 {
-  padding-right: 160px;
-}
-
 .favorite-route-actions {
-  position: absolute;
-  top: 20px;
-  right: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+  margin-top: 12px;
 }
 
 .favorite-route-delete,

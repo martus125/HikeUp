@@ -98,6 +98,7 @@ def test_saved_custom_limits_change_route_recommendation(auth_app, small_context
     {"start": "A", "end": "B", "criterion": {}},
     {"start": "A", "end": "B", "criterion": False},
     {"start": "A", "end": "B", "criterion": "unknown"},
+    {"start": "A", "end": "B", "algorithm": "unknown"},
     {"example_id": []}, {"example_id": "unknown"},
     {"start": "A", "end": "A", "example_id": "old-example"},
 ])
@@ -115,6 +116,15 @@ def test_unknown_points_and_disconnected_route(auth_app, small_context):
             response = client.post("/api/route", json=dict(start="A", end=end, criterion="distance"))
             assert response.status_code == 404
             assert response.json["success"] is False
+
+
+def test_route_can_recalculate_only_the_requested_algorithm(auth_app, small_context):
+    with patch("routes.map_routes.load_routing_context", return_value=small_context):
+        response = auth_app[0].test_client().post(
+            "/api/route", json={"start": "A", "end": "B", "algorithm": "astar"},
+        )
+    assert response.status_code == 200
+    assert [route["algorithm"] for route in response.json["routes"]] == ["astar"]
 
 
 def test_algorithm_failure_does_not_hide_other_routes(auth_app, small_context):
@@ -178,6 +188,23 @@ def test_favorites_validate_graph_and_persist_for_session_owner(auth_app, small_
             bad["path"] = path
             assert client.post("/api/favorites", json=bad, headers=headers).status_code == 400
         assert save.call_count == 1
+
+
+def test_favorite_preserves_the_selected_algorithm_and_geometry(auth_app, small_context):
+    client = auth_app[0].test_client()
+    csrf = sign_in(client)
+    data = favorite()
+    data["path"]["algorithm"] = "custom_hikeup"
+    with patch("routes.favorite_routes.load_routing_context", return_value=small_context), patch(
+        "routes.favorite_routes.add_favorite_route", return_value={"success": True, "favorite_id": 12},
+    ) as save:
+        response = client.post("/api/favorites", json=data, headers={"X-CSRF-Token": csrf})
+    assert response.status_code == 201
+    path = save.call_args.kwargs["path"]
+    assert response.json["path"] == path
+    assert path["algorithm"] == "custom_hikeup"
+    assert path["positions"] == [[49.0, 19], [49.001, 19]]
+    assert path["time_min"] == 2.4
 
 
 @pytest.mark.parametrize("path", ["/api/login", "/api/register"])

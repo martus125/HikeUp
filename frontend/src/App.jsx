@@ -38,6 +38,39 @@ const CUSTOM_LIMIT_FIELDS = [
   { key: "max_difficulty", label: "Maksymalna trudność SAC (1–6)", min: 1, max: 6 },
 ];
 
+const DEFAULT_ROUTE_CRITERION = "time";
+
+function parseFavoritePath(path) {
+  if (typeof path !== "string") return path;
+  try {
+    return JSON.parse(path);
+  } catch {
+    return null;
+  }
+}
+
+// Dobieranie kryterium trasy do preferencji użytkownika.
+// Stare angielskie wartości pozostają obsługiwane dla istniejących profili.
+function getCriterionFromPreference(routePreference) {
+  if (routePreference === "najkrótsza" || routePreference === "shortest") {
+    return "distance";
+  }
+
+  if (routePreference === "najszybsza" || routePreference === "fastest") {
+    return "time";
+  }
+
+  if (routePreference === "najłatwiejsza" || routePreference === "easy") {
+    return "difficulty";
+  }
+
+  if (routePreference === "najmniejsze przewyższenie") {
+    return "elevation";
+  }
+
+  return DEFAULT_ROUTE_CRITERION;
+}
+
 function App() {
   const [showUserPanel, setShowUserPanel] = useState(false);
   const [profile, setProfile] = useState({
@@ -61,14 +94,20 @@ function App() {
   const [startSearch, setStartSearch] = useState("");
   const [endSearch, setEndSearch] = useState("");
   const [activeSearch, setActiveSearch] = useState(null);
-  const [criterion, setCriterion] = useState("time");
+  const [criterion, setCriterion] = useState(DEFAULT_ROUTE_CRITERION);
+  const criterionChosen = useRef(false);
   const [routeResult, setRouteResult] = useState(null);
   const [loadingRoutes, setLoadingRoutes] = useState(false);
   const [favoriteRoutes, setFavoriteRoutes] = useState([]);
+  const [favoritePreview, setFavoritePreview] = useState(null);
 
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [user, setUser] = useState(null);
+  const [restoringSession, setRestoringSession] = useState(true);
+  const [preferenceReadyFor, setPreferenceReadyFor] = useState(null);
+  const userId = user?.id;
+  const loadingRoutePreference = restoringSession || (userId != null && preferenceReadyFor !== userId);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [registerName, setRegisterName] = useState("");
@@ -84,10 +123,16 @@ function App() {
     let cancelled = false;
     getCurrentUser().then((data) => {
       if (!cancelled) setUser(data.user);
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => {
+      if (!cancelled) setRestoringSession(false);
+    });
     const clearSession = () => {
       setUser(null);
+      criterionChosen.current = false;
+      setCriterion(DEFAULT_ROUTE_CRITERION);
+      setPreferenceReadyFor(null);
       setFavoriteRoutes([]);
+      setFavoritePreview(null);
       setShowUserPanel(false);
       setRouteResult(null);
     };
@@ -99,15 +144,36 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (userId == null) return;
+
+    let cancelled = false;
+    getUserProfile().then((data) => {
+      if (!cancelled && !criterionChosen.current) {
+        setCriterion(getCriterionFromPreference(data.route_preference));
+      }
+    }).catch((error) => {
+      if (!cancelled) console.error("Could not load route preference:", error);
+    }).finally(() => {
+      if (!cancelled) setPreferenceReadyFor(userId);
+    });
+
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  useEffect(() => {
     let cancelled = false;
     if (user) {
       fetchFavorites().then((data) => {
-        if (!cancelled) setFavoriteRoutes(data.favorites.map((route) => ({
-          id: route.id, userId: user.id, name: route.route_name,
-          distance: Number(route.distance_km), time: route.time_min,
-          elevation: route.elevation_gain_m, criterion: route.criterion, path: route.path,
-          startPointName: route.start_point_name, endPointName: route.end_point_name,
-        })));
+        if (!cancelled) setFavoriteRoutes(data.favorites.map((route) => {
+          const path = parseFavoritePath(route.path);
+          return {
+            id: route.id, userId: user.id, name: route.route_name,
+            distance: Number(route.distance_km), time: path?.time_min ?? route.time_min,
+            elevation: path?.elevation_gain_m ?? route.elevation_gain_m,
+            criterion: route.criterion, path,
+            startPointName: route.start_point_name, endPointName: route.end_point_name,
+          };
+        }));
       }).catch((error) => {
         if (!cancelled) setAuthMessage(error.message);
       });
@@ -218,29 +284,14 @@ function App() {
   function scrollToPlanner() {
     plannerRef.current?.scrollIntoView({ behavior: "smooth" });
   }
-  // Dobieranie kryterium trasy do preferencji użytkownika.
-  // Stare angielskie wartości pozostają obsługiwane dla istniejących profili.
-  function getCriterionFromPreference(routePreference) {
-    if (routePreference === "najkrótsza" || routePreference === "shortest") {
-      return "distance";
-    }
 
-    if (routePreference === "najszybsza" || routePreference === "fastest") {
-      return "time";
-    }
-
-    if (routePreference === "najłatwiejsza" || routePreference === "easy") {
-      return "difficulty";
-    }
-
-    if (routePreference === "najmniejsze przewyższenie") {
-      return "elevation";
-    }
-
-    return criterion;
+  function selectCriterion(value) {
+    criterionChosen.current = true;
+    setCriterion(value);
   }
 
   async function calculateRoute(options = {}) {
+    if (loadingRoutePreference) return;
     const selectedStartId = options?.startOverride || startId;
     const selectedEndId = options?.endOverride || endId;
     const selectedWaypoints = options.waypointsOverride ?? waypoints.map((point) => point.id);
@@ -301,7 +352,9 @@ function App() {
         metrics: route.metrics || {},
         totals: route.totals || {},
         profileEvaluation: route.profile_evaluation || null,
-        warnings: Array.isArray(route.warnings) ? route.warnings : [],
+        warnings: Array.isArray(route.warnings)
+          ? route.warnings.filter((warning) => !warning.startsWith("Brak potwierdzonej trudności dla "))
+          : [],
         recommendationStatus:
           route.recommendation_status || "recommended",
         message: route.message || "",
@@ -316,6 +369,7 @@ function App() {
         end: selectedEndId,
         waypoints: selectedWaypoints,
         criterion: routeCriterion,
+        algorithm: options.algorithm,
       });
 
       const routes = Array.isArray(data.routes)
@@ -350,6 +404,7 @@ function App() {
         criterion: routeCriterion,
       });
     } catch (error) {
+      if (options.algorithm) throw error;
       console.error("Błąd wyznaczania trasy:", error);
       alert(error.message || "Nie udało się wyznaczyć trasy.");
       setRouteResult(null);
@@ -390,6 +445,9 @@ function App() {
 
     try {
       const data = await loginUser({ email: loginEmail, password: loginPassword });
+      criterionChosen.current = false;
+      setCriterion(DEFAULT_ROUTE_CRITERION);
+      setPreferenceReadyFor(null);
       setUser(data.user);
       setAuthMessage("");
       setShowAuthModal(false);
@@ -409,8 +467,12 @@ function App() {
       return;
     }
     setFavoriteRoutes([]);
+    setFavoritePreview(null);
     setRouteResult(null);
     setUser(null);
+    criterionChosen.current = false;
+    setCriterion(DEFAULT_ROUTE_CRITERION);
+    setPreferenceReadyFor(null);
     setShowUserPanel(false);
     setProfile({
       age_years: "",
@@ -422,7 +484,7 @@ function App() {
     setProfileMessage("");
   }
 
-  async function addRouteToFavorites() {
+  async function addRouteToFavorites(variant) {
     if (!user) {
       openLoginModal("Zaloguj się, aby dodać trasę do ulubionych.");
       return;
@@ -433,22 +495,23 @@ function App() {
       return;
     }
 
-    const startNode = routeResult.routeNodes[0];
-    const endNode = routeResult.routeNodes[routeResult.routeNodes.length - 1];
+    const startNode = variant.routeNodes[0];
+    const endNode = variant.routeNodes.at(-1);
     const favoriteData = {
       route_name: [startNode.name, ...routeResult.waypoints.map(getPointName), endNode.name]
         .join(" → ").slice(0, 255),
       start_point_name: startNode.name,
       end_point_name: endNode.name,
-      distance_km: routeResult.distance,
-      time_min: routeResult.time,
-      elevation_gain_m: routeResult.elevation,
+      distance_km: variant.distance,
+      time_min: variant.time,
+      elevation_gain_m: variant.elevation,
       criterion: routeResult.criterion,
       path: {
         start_id: routeResult.startPointId,
         end_id: routeResult.endPointId,
         waypoints: routeResult.waypoints.map((point) => point.id),
-        node_ids: routeResult.pathIds,
+        node_ids: variant.pathIds,
+        algorithm: variant.algorithm,
       },
     };
 
@@ -464,7 +527,7 @@ function App() {
           time: favoriteData.time_min,
           elevation: favoriteData.elevation_gain_m,
           criterion: favoriteData.criterion,
-          path: favoriteData.path,
+          path: data.path || favoriteData.path,
           startPointName: favoriteData.start_point_name,
           endPointName: favoriteData.end_point_name,
         },
@@ -480,17 +543,20 @@ function App() {
   async function removeFavoriteRoute(favoriteId) {
     await deleteFavoriteRoute(favoriteId);
     setFavoriteRoutes((routes) => routes.filter((route) => route.id !== favoriteId));
+    setFavoritePreview((preview) => preview?.id === favoriteId ? null : preview);
+  }
+
+  function showFavoriteRoute(route) {
+    setFavoritePreview({
+      id: route.id,
+      algorithm: route.path.algorithm,
+      positions: route.path.positions,
+    });
+    scrollToPlanner();
   }
 
   async function calculateFavoriteRoute(route) {
-    let savedPath = route.path;
-    if (typeof savedPath === "string") {
-      try {
-        savedPath = JSON.parse(savedPath);
-      } catch {
-        savedPath = null; // Starsze zapisy zawierają ciąg nazw zamiast JSON.
-      }
-    }
+    const savedPath = route.path;
     const [oldStartName, oldEndName] = route.name.split(" → ");
     const starts = allSearchPoints.filter((point) => savedPath?.start_id
       ? point.id === savedPath.start_id
@@ -513,15 +579,16 @@ function App() {
     selectStartPoint(start);
     selectEndPoint(end);
     setWaypoints(savedWaypoints.map(makeWaypoint));
-    setCriterion(savedCriterion);
-    setActiveTab("plan");
-    scrollToPlanner();
+    selectCriterion(savedCriterion);
     await calculateRoute({
       startOverride: start.id,
       endOverride: end.id,
       waypointsOverride: savedWaypoints.map((point) => point.id),
       criterionOverride: savedCriterion,
+      algorithm: savedPath?.algorithm || "dijkstra",
     });
+    setActiveTab("plan");
+    scrollToPlanner();
   }
 
   async function loadUserProfile() {
@@ -537,12 +604,6 @@ function App() {
         prefer_shelters: Boolean(data.prefer_shelters),
         custom_limits: data.custom_limits || {},
       });
-
-      if (data.route_preference) {
-        setCriterion(
-          getCriterionFromPreference(data.route_preference),
-        );
-      }
     } catch (error) {
       console.error("Błąd pobierania profilu:", error);
       setProfileMessage("Nie udało się pobrać profilu.");
@@ -567,7 +628,7 @@ function App() {
         ),
       });
 
-      setCriterion(getCriterionFromPreference(profile.route_preference));
+      selectCriterion(getCriterionFromPreference(profile.route_preference));
       setRouteResult(null);
       alert(data.message || "Profil zaktualizowany!");
       setShowUserPanel(false);
@@ -765,7 +826,7 @@ function App() {
               nodes={searchPoints}
               edges={edges}
               nodeById={nodeById}
-              routeResult={routeResult}
+              routeResult={activeTab === "favorites" && favoritePreview ? favoritePreview : routeResult}
               onSetStart={selectStartPoint}
               onSetEnd={selectEndPoint}
               onAppendRoutePoint={!endId || waypoints.length < MAX_WAYPOINTS ? appendRoutePoint : undefined}
@@ -780,7 +841,7 @@ function App() {
           {activeTab === "plan" && (
             <PlannerPanel
               loadingGraph={loadingGraph}
-              loadingRoutes={loadingRoutes}
+              loadingRoutes={loadingRoutes || loadingRoutePreference}
               startSearch={startSearch}
               endSearch={endSearch}
               activeSearch={activeSearch}
@@ -816,13 +877,22 @@ function App() {
               }}
               onStartSelect={selectStartPoint}
               onEndSelect={selectEndPoint}
-              onCriterionChange={setCriterion}
+              onCriterionChange={selectCriterion}
               onCalculateRoute={() => calculateRoute()}
               onAddFavorite={addRouteToFavorites}
             />
           )}
 
-          {activeTab === "favorites" && <FavoriteRoutes user={user} favoriteRoutes={favoriteRoutes} onDelete={removeFavoriteRoute} onCalculate={calculateFavoriteRoute} loading={loadingRoutes || loadingGraph} />}
+          {activeTab === "favorites" && (
+            <FavoriteRoutes
+              user={user}
+              favoriteRoutes={favoriteRoutes}
+              onDelete={removeFavoriteRoute}
+              onShow={showFavoriteRoute}
+              onCalculate={calculateFavoriteRoute}
+              loading={loadingRoutes || loadingGraph || loadingRoutePreference}
+            />
+          )}
         </section>
       </main>
     </>

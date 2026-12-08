@@ -1,6 +1,13 @@
 import { useState } from "react";
 
-export function FavoriteRoutes({ user, favoriteRoutes, onDelete, onCalculate, loading }) {
+const ALGORITHM_LABELS = {
+  dijkstra: "Dijkstra",
+  astar: "A*",
+  greedy: "Greedy Best-First Search",
+  custom_hikeup: "Custom HikeUp",
+};
+
+export function FavoriteRoutes({ user, favoriteRoutes, onDelete, onShow, onCalculate, loading }) {
   const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
   const userRoutes = user ? favoriteRoutes.filter((route) => route.userId === user.id) : [];
@@ -39,19 +46,25 @@ export function FavoriteRoutes({ user, favoriteRoutes, onDelete, onCalculate, lo
       {userRoutes.map((route) => (
         <article key={route.id} className="favorite-route">
           <h3>{route.name}</h3>
+          {route.path?.algorithm && <p>{ALGORITHM_LABELS[route.path.algorithm]}</p>}
           <p>Dystans: {route.distance.toFixed(1)} km</p>
           <p>Czas: {route.time} min</p>
           <p>Przewyższenie: {route.elevation} m</p>
           <p>Kryterium: {route.criterion}</p>
           <div className="favorite-route-actions">
+          {route.path?.positions?.length > 1 && (
+            <button type="button" className="favorite-route-calculate" onClick={() => onShow(route)}>
+              Pokaż zapisaną trasę
+            </button>
+          )}
           <button
             type="button"
             className="favorite-route-calculate"
             disabled={loading || deletingId !== null}
-            aria-label={`Wyznacz trasę ${route.name}`}
+            aria-label={`Przelicz ponownie trasę ${route.name}`}
             onClick={() => handleCalculate(route)}
           >
-            Wyznacz
+            Przelicz ponownie
           </button>
           <button
             type="button"

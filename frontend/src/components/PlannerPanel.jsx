@@ -226,15 +226,19 @@ export function PlannerPanel({
                   </div>
                 )}
 
+                <button
+                  type="button"
+                  className="secondary-button"
+                  aria-label={`Zapisz wariant ${route.label || route.algorithm} do ulubionych`}
+                  onClick={() => onAddFavorite(route)}
+                >
+                  Zapisz do ulubionych
+                </button>
               </article>
             ))}
           </div>
 
-          <button className="secondary-button" onClick={onAddFavorite}>
-            Dodaj trasę do ulubionych
-          </button>
-
-          <h3>Przebieg trasy Dijkstry</h3>
+          <h3>Przebieg trasy · {routeResult.label}</h3>
 
           {getCharacteristicRoutePoints(routeResult.routeNodes || []).length > 0 ? (
             <ol>

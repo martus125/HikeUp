@@ -12,7 +12,7 @@ from routes.profile_routes import profile_bp
 
 def create_app():
     app = Flask(__name__)
-    
+
     from auth import initialize_auth
     origins = [value.strip() for value in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if value.strip()]
     if not origins or "*" in origins:

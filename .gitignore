@@ -1,36 +1,33 @@
-# =====================
-# ENV / Python
-# =====================
+# Local environment and configuration
 .env
 .env.*
+!.env.example
 .venv/
+.venv_*/
+.venv-*/
 venv/
+env/
+
+# Python and data caches
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+/backend/mapa/cache/
 
-# backend
-backend/.env
-backend/.env.*
-backend/.venv/
-backend/venv/
-backend/**/__pycache__/
-backend/mapa/cache/
-
-# =====================
-# Node / React
-# =====================
+# Frontend dependencies and builds
 node_modules/
-frontend/node_modules/
 dist/
 dist-ssr/
-frontend/dist/
+.vite/
 *.local
 
-# =====================
-# Logs
-# =====================
+# Local research runs
+/research/01_route_comparison/results/*/
+
+# Logs and temporary files
 logs/
 *.log
 npm-debug.log*
@@ -38,11 +35,14 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+/.codex-tmp/
+*.tmp
+*.sw?
+*~
 
-# =====================
-# System / IDE
-# =====================
+# System and editor files
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
@@ -50,4 +50,3 @@ lerna-debug.log*
 *.ntvs*
 *.njsproj
 *.sln
-*.sw?

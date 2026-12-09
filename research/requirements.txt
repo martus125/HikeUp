@@ -1,0 +1,5 @@
+gpxpy==1.6.2
+Shapely==2.1.2
+pyproj==3.7.2
+matplotlib==3.10.8
+pytest==9.1.1

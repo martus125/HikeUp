@@ -1,0 +1,2 @@
+scenario_id,start_name,start_node_id,end_name,end_node_id,category,reference_gpx_file,enabled,notes
+demo-zmarzle,Zmarzłe Czuby,node/8709973240,Zmarzła Przełęcz,node/460928132,short,,true,Demonstracja bez trasy referencyjnej. Kategoria wstępna.

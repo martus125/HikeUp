@@ -55,6 +55,7 @@ export async function fetchRoute({
   waypoints,
   criterion,
   algorithm,
+  personalizationEnabled,
 }) {
   return request("/api/route", {
     method: "POST",
@@ -67,6 +68,7 @@ export async function fetchRoute({
       waypoints,
       criterion,
       algorithm,
+      personalization_enabled: personalizationEnabled,
     }),
   });
 }

@@ -8,6 +8,28 @@ wynik eksperymentu. Wartości są celowo zebrane tutaj, aby późniejszy benchma
 mógł je jawnie kalibrować bez zmiany implementacji algorytmu.
 """
 
+CUSTOM_LIMIT_RANGES = {
+    "max_elevation_gain_m": (1, 10000),
+    "absolute_max_slope_percent": (5, 100),
+    "max_difficulty": (1, 6),
+    "max_distance_km": (0, 1000),
+    "max_time_min": (0, 14400),
+    "max_elevation_loss_m": (0, 10000),
+}
+
+
+def validate_custom_limits(limits):
+    if not isinstance(limits, dict) or limits.keys() - CUSTOM_LIMIT_RANGES.keys():
+        raise ValueError("Nieprawidłowe pola własnych limitów.")
+    for key, value in limits.items():
+        minimum, maximum = CUSTOM_LIMIT_RANGES[key]
+        decimal = key == "max_distance_km"
+        valid_types = (int, float) if decimal else (int,)
+        if type(value) not in valid_types or not minimum <= value <= maximum:
+            number = "liczbę" if decimal else "liczbę całkowitą"
+            raise ValueError(f"{key}: podaj {number} od {minimum} do {maximum}.")
+
+
 PROFILE_MATCH_WEIGHTS = {
     "slope": 30.0,
     "difficulty": 25.0,
@@ -53,14 +75,11 @@ EXPERIENCE_LIMITS = {
     },
     "advanced": {
         "name": "Zaawansowany",
-        # Profil wybierany wyłącznie ręcznie. Dopuszcza wszystkie klasy SAC
-        # i nie odrzuca trasy z powodu przewyższenia lub długości stromego
-        # fragmentu. Wartość 0 wyłącza odpowiedni limit całej trasy.
-        "max_slope_percent": 100,
-        "absolute_max_slope_percent": 100,
-        "max_difficulty": 6,
-        "max_elevation_gain_m": 0,
-        "max_consecutive_steep": 0,
+        "max_slope_percent": 35,
+        "absolute_max_slope_percent": 85,
+        "max_difficulty": 5,
+        "max_elevation_gain_m": 1200,
+        "max_consecutive_steep": 1500,
         "preferred_elevation_per_hour": 400,
         "max_detour_ratio": 1.35,
         "max_acceptable_detour_ratio": 1.45,
@@ -70,15 +89,39 @@ EXPERIENCE_LIMITS = {
         "elevation_penalty_factor": 0.20,
         "limit_excess_penalty_factor": 0.40,
     },
+    "expert": {
+        "name": "Ekspert",
+        "max_slope_percent": 50,
+        "absolute_max_slope_percent": 100,
+        "max_difficulty": 6,
+        "max_elevation_gain_m": 0,
+        "max_consecutive_steep": 0,
+        "preferred_elevation_per_hour": 600,
+        "max_detour_ratio": 1.35,
+        "max_acceptable_detour_ratio": 1.45,
+        "max_reasonable_slope_percent": 100,
+        "slope_penalty_factor": 0.20,
+        "difficulty_penalty_factor": 0.15,
+        "elevation_penalty_factor": 0.10,
+        "limit_excess_penalty_factor": 0.25,
+    },
+    "senior": {
+        "name": "Senior",
+        "max_slope_percent": 10,
+        "absolute_max_slope_percent": 30,
+        "max_difficulty": 2,
+        "max_elevation_gain_m": 250,
+        "max_consecutive_steep": 300,
+        "preferred_elevation_per_hour": 120,
+        "max_detour_ratio": 1.30,
+        "max_acceptable_detour_ratio": 1.50,
+        "max_reasonable_slope_percent": 100,
+        "slope_penalty_factor": 1.80,
+        "difficulty_penalty_factor": 1.40,
+        "elevation_penalty_factor": 1.00,
+        "limit_excess_penalty_factor": 2.40,
+    },
 }
-
-
-LEGACY_EXPERIENCE_LEVELS = {"expert": "advanced", "senior": "beginner"}
-
-
-def normalize_saved_experience_level(experience_level):
-    """Translate retired values when reading profiles saved before the change."""
-    return LEGACY_EXPERIENCE_LEVELS.get(experience_level, experience_level)
 
 
 def get_limits(experience_level, custom_limits=None):
@@ -91,13 +134,14 @@ def get_limits(experience_level, custom_limits=None):
     Returns:
         dict - limity dla danego poziomu (lub intermediate jeśli nie znaleziony)
     """
-    experience_level = normalize_saved_experience_level(experience_level)
     resolved_level = (
         experience_level
         if experience_level in EXPERIENCE_LIMITS
         else "intermediate"
     )
     limits = dict(EXPERIENCE_LIMITS[resolved_level])
+    if custom_limits is not None:
+        validate_custom_limits(custom_limits)
     if custom_limits:
         limits.update(custom_limits)
         limits["max_slope_percent"] = min(

@@ -7,8 +7,8 @@ import time
 from algorithms.dijkstra import calculate_route as calculate_dijkstra
 from algorithms.astar import calculate_route as calculate_astar
 from algorithms.greedy import calculate_route as calculate_greedy
-from algorithms.custom import calculate_route as calculate_custom_hikeup, evaluate_route_profile
-from algorithms.common import SearchMetrics, build_algorithm_result, calculate_route_totals
+from algorithms.custom import calculate_route as calculate_custom_hikeup, evaluate_route_profile, FALLBACK_MESSAGE, map_shelters, visited_shelters, individual_limits_met
+from algorithms.common import SearchMetrics, build_algorithm_result, calculate_route_totals, round_route_totals, list_shelters_near_route
 from algorithms.weights import validate_criterion
 from models.experience_config import (
     apply_shelter_preference,
@@ -295,7 +295,7 @@ def combine_route_legs(key, legs, stops, context, criterion, limits, personalize
 
     totals = calculate_route_totals(
         path, context.edges, context.nodes, context.points,
-        edge_map=context.edges_by_nodes, node_lookup=context.nodes_by_id,
+        edge_map=context.edges_by_nodes, node_lookup=context.nodes_by_id, round_values=False,
     )
     metrics = {
         field: sum(leg["metrics"].get(field, 0) for leg in legs)
@@ -315,6 +315,14 @@ def combine_route_legs(key, legs, stops, context, criterion, limits, personalize
                 if evaluation["within_safety_limits"] and evaluation["reasonable_detour"]
                 else "difficult_route"
             )
+            if extra["recommendation_status"] == "difficult_route":
+                extra["message"] = FALLBACK_MESSAGE
+            evaluation["recommendation_status"] = extra["recommendation_status"]
+            leg_evaluations = [leg["profile_evaluation"] for leg in legs]
+            evaluation["candidate_count"] = sum(leg["candidate_count"] for leg in leg_evaluations)
+            evaluation["selected_candidate_sources_by_leg"] = [
+                leg["selected_candidate_sources"] for leg in leg_evaluations
+            ]
             evaluation["shelter_preference_enabled"] = limits["prefer_shelters"]
             evaluation["shelter_preference_matched"] = any(
                 leg["profile_evaluation"].get("shelter_preference_matched") for leg in legs
@@ -322,9 +330,10 @@ def combine_route_legs(key, legs, stops, context, criterion, limits, personalize
         else:
             extra["recommendation_status"] = "unpersonalized"
             evaluation = legs[0]["profile_evaluation"]
+            extra["message"] = evaluation["message"]
 
     result = build_algorithm_result(
-        key, path, totals, metrics, criterion, sum(leg["route_weight"] for leg in legs),
+        key, path, round_route_totals(totals), metrics, criterion, sum(leg["route_weight"] for leg in legs),
         profile_evaluation=evaluation, warnings=evaluation.get("warnings"), extra=extra,
     )
     return result, list(zip(stop_indexes[1:-1], stops[1:-1]))
@@ -340,7 +349,9 @@ def route():
         except (ValidationError, ValueError) as error:
             return jsonify(success=False, message=str(error)), 400
 
-        profile, personalization_enabled = load_route_profile()
+        profile, personalization_enabled = (
+            ({}, False) if data.get("personalization_enabled") is False else load_route_profile()
+        )
         criterion = data.get("criterion") or criterion_from_route_preference(
             profile.get("route_preference"), default="time",
         )
@@ -375,6 +386,7 @@ def route():
         if waypoints and any(left == right for left, right in legs):
             return jsonify(success=False, message="Kolejne punkty prowadzą do tego samego węzła szlaku."), 400
 
+        shelters = map_shelters(context.nodes, context.points, context.node_ids)
         routes, algorithm_legs, algorithm_errors = [], {}, {}
         for config in ROUTE_ALGORITHMS:
             key = config["key"]
@@ -388,7 +400,8 @@ def route():
                     if key == "custom_hikeup":
                         options.update(
                             user_limits=user_limits,
-                            baseline_route=dijkstra_legs[index] if dijkstra_legs else None,
+                            baseline_route=({**dijkstra_legs[index], "_routing_context": context}
+                                            if dijkstra_legs else None),
                             personalization_enabled=personalization_enabled,
                         )
                     result = config["function"](
@@ -414,6 +427,20 @@ def route():
                     start_point=start_point, end_point=end_point, criterion=criterion,
                     node_lookup=context.nodes_by_id,
                 )
+                response["visited_shelters"] = visited_shelters(response["path_ids"], shelters)
+                response["nearby_shelters"] = list_shelters_near_route(
+                    response["path_ids"], context.nodes, context.points,
+                    node_lookup=context.nodes_by_id,
+                )
+                if key == "custom_hikeup" and personalization_enabled:
+                    evaluation = response["profile_evaluation"]
+                    visits = response["visited_shelters"]
+                    evaluation["visited_shelters"] = visits
+                    evaluation["shelters_visited_count"] = len({item["routing_node_id"] for item in visits})
+                    evaluation["shelter_preference_matched"] = (
+                        evaluation["shelter_preference_enabled"] and bool(visits)
+                        and individual_limits_met(evaluation)
+                    )
                 for index, point in stop_positions:
                     response["path"][index]["name"] = point["name"]
                 routes.append(response)
@@ -432,6 +459,7 @@ def route():
         primary_fields = {key: primary[key] for key in (
             "algorithm", "label", "path", "positions", "path_ids", "total_distance_km",
             "total_time_min", "total_difficulty", "total_elevation_gain_m", "route_weight", "metrics",
+            "visited_shelters", "nearby_shelters",
         )}
         return jsonify(
             success=True, routes=routes, algorithm_errors=algorithm_errors,

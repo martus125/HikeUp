@@ -33,6 +33,9 @@ import {
 const DEFAULT_EXPERIENCE_LEVEL = "intermediate";
 const MAX_WAYPOINTS = 5;
 const CUSTOM_LIMIT_FIELDS = [
+  { key: "max_distance_km", label: "Maksymalny dystans (km)", min: 0, max: 1000, step: "any" },
+  { key: "max_time_min", label: "Maksymalny czas (min)", min: 0, max: 14400 },
+  { key: "max_elevation_loss_m", label: "Maksymalna suma zej?? (m)", min: 0, max: 10000 },
   { key: "max_elevation_gain_m", label: "Maksymalna suma podejść (m)", min: 1, max: 10000 },
   { key: "absolute_max_slope_percent", label: "Maksymalne nachylenie (%)", min: 5, max: 100 },
   { key: "max_difficulty", label: "Maksymalna trudność SAC (1–6)", min: 1, max: 6 },
@@ -73,6 +76,7 @@ function getCriterionFromPreference(routePreference) {
 
 function App() {
   const [showUserPanel, setShowUserPanel] = useState(false);
+  const [personalizationEnabled, setPersonalizationEnabled] = useState(true);
   const [profile, setProfile] = useState({
     age_years: "",
     experience_level: DEFAULT_EXPERIENCE_LEVEL,
@@ -352,6 +356,7 @@ function App() {
         metrics: route.metrics || {},
         totals: route.totals || {},
         profileEvaluation: route.profile_evaluation || null,
+        visitedShelters: route.visited_shelters || [],
         warnings: Array.isArray(route.warnings)
           ? route.warnings.filter((warning) => !warning.startsWith("Brak potwierdzonej trudności dla "))
           : [],
@@ -370,6 +375,7 @@ function App() {
         waypoints: selectedWaypoints,
         criterion: routeCriterion,
         algorithm: options.algorithm,
+        personalizationEnabled: user ? personalizationEnabled : undefined,
       });
 
       const routes = Array.isArray(data.routes)
@@ -739,6 +745,8 @@ function App() {
                   <option value="beginner">Podstawowy</option>
                   <option value="intermediate">Średniozaawansowany</option>
                   <option value="advanced">Zaawansowany</option>
+                  <option value="expert">Ekspert</option>
+                  <option value="senior">Senior (łagodniejsze trasy)</option>
                 </select>
               </label>
 
@@ -769,14 +777,14 @@ function App() {
               >
                 <summary>Własne limity trasy</summary>
                 <div className="profile-limit-fields">
-                  {CUSTOM_LIMIT_FIELDS.map(({ key, label, min, max }) => (
+                  {CUSTOM_LIMIT_FIELDS.map(({ key, label, min, max, step = "1" }) => (
                     <label key={key}>
                       {label}
                       <input
                         type="number"
                         min={min}
                         max={max}
-                        step="1"
+                        step={step}
                         placeholder="Domyślnie z profilu"
                         value={profile.custom_limits[key] ?? ""}
                         onChange={(event) => {
@@ -878,6 +886,9 @@ function App() {
               onStartSelect={selectStartPoint}
               onEndSelect={selectEndPoint}
               onCriterionChange={selectCriterion}
+              canPersonalize={Boolean(user)}
+              personalizationEnabled={personalizationEnabled}
+              onPersonalizationChange={setPersonalizationEnabled}
               onCalculateRoute={() => calculateRoute()}
               onAddFavorite={addRouteToFavorites}
             />

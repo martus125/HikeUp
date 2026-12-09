@@ -73,17 +73,17 @@ CLASSIC_ALGORITHMS = (
 
 
 class ExperienceConfigTests(unittest.TestCase):
-    def test_legacy_experience_levels_map_to_current_profiles(self):
-        self.assertEqual(get_limits("expert")["experience_level"], "advanced")
-        self.assertEqual(get_limits("senior")["experience_level"], "beginner")
+    def test_expert_and_senior_keep_their_own_profiles(self):
+        self.assertEqual(get_limits("expert")["experience_level"], "expert")
+        self.assertEqual(get_limits("senior")["experience_level"], "senior")
 
     def test_missing_experience_defaults_to_intermediate(self):
         for level in ("", None):
             with self.subTest(level=level):
                 self.assertEqual(get_limits(level)["experience_level"], "intermediate")
 
-    def test_advanced_profile_has_no_hard_route_limits(self):
-        limits = get_limits("advanced")
+    def test_expert_profile_has_no_hard_route_limits(self):
+        limits = get_limits("expert")
 
         self.assertEqual(limits["max_difficulty"], 6)
         self.assertEqual(limits["absolute_max_slope_percent"], 100)
@@ -340,7 +340,7 @@ class CustomProfileTests(unittest.TestCase):
         )
 
     def test_all_required_profiles_work(self):
-        for level in ("beginner", "intermediate", "advanced"):
+        for level in ("beginner", "intermediate", "advanced", "expert", "senior"):
             with self.subTest(level=level):
                 result = calculate_custom(
                     NODES,
@@ -358,7 +358,7 @@ class CustomProfileTests(unittest.TestCase):
                 self.assertGreaterEqual(evaluation["profile_match_score"], 0)
                 self.assertLessEqual(evaluation["profile_match_score"], 100)
 
-    def test_advanced_profile_recommends_even_the_hardest_connected_route(self):
+    def test_expert_profile_recommends_even_the_hardest_connected_route(self):
         nodes = [
             {"id": "S", "lat": 49.0, "lng": 19.0, "elevation": 100},
             {"id": "T", "lat": 49.1, "lng": 19.1, "elevation": 3100},
@@ -371,7 +371,7 @@ class CustomProfileTests(unittest.TestCase):
             "S",
             "T",
             "difficulty",
-            get_limits("advanced"),
+            get_limits("expert"),
         )
 
         self.assertEqual(result["path"], ["S", "T"])

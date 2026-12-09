@@ -186,16 +186,16 @@ def _point_to_segment_distance_m(point, segment_start, segment_end):
     return math.hypot(nearest_x, nearest_y)
 
 
-def count_shelters_near_route(
+def list_shelters_near_route(
     path,
     nodes,
     points,
     radius_m=SHELTER_ROUTE_RADIUS_M,
     node_lookup=None,
 ):
-    """Liczy unikalne schroniska w promieniu od polilinii węzłów trasy."""
+    """Zwraca unikalne schroniska w promieniu od polilinii węzłów trasy."""
     if not path or (not nodes and not node_lookup) or not points:
-        return 0
+        return []
 
     point_items = points.values() if isinstance(points, dict) else points
     if node_lookup is None:
@@ -218,9 +218,9 @@ def count_shelters_near_route(
     ]
 
     if not route_coordinates:
-        return 0
+        return []
 
-    counted_shelters = set()
+    counted_shelters = {}
 
     for index, point in enumerate(point_items):
         if not isinstance(point, dict) or point.get("type") not in SHELTER_TYPES:
@@ -239,7 +239,7 @@ def count_shelters_near_route(
                 route_coordinates[0],
             )
             if distance <= radius_m:
-                counted_shelters.add(shelter_id)
+                counted_shelters[shelter_id] = {"id": shelter_id, "name": point.get("name", "")}
             continue
 
         if any(
@@ -254,9 +254,13 @@ def count_shelters_near_route(
                 route_coordinates[1:],
             )
         ):
-            counted_shelters.add(shelter_id)
+            counted_shelters[shelter_id] = {"id": shelter_id, "name": point.get("name", "")}
 
-    return len(counted_shelters)
+    return list(counted_shelters.values())
+
+
+def count_shelters_near_route(path, nodes, points, radius_m=SHELTER_ROUTE_RADIUS_M, node_lookup=None):
+    return len(list_shelters_near_route(path, nodes, points, radius_m, node_lookup))
 
 
 def get_shelter_proximity_strength(
@@ -315,6 +319,8 @@ def calculate_route_totals(
     points=None,
     edge_map=None,
     node_lookup=None,
+    *,
+    round_values=True,
 ):
     """
     Liczy parametry końcowej trasy:
@@ -406,18 +412,18 @@ def calculate_route_totals(
         node_lookup=node_lookup,
     )
 
-    return {
-        "distance_km": round(total_distance, 2),
-        "time_min": round(total_time, 2),
-        "difficulty": round(average_difficulty, 2),
-        "average_difficulty": round(average_difficulty, 2),
-        "max_difficulty": round(maximum_difficulty, 2),
-        "elevation": round(total_elevation_gain, 2),
-        "elevation_gain": round(total_elevation_gain, 2),
-        "elevation_gain_m": round(total_elevation_gain, 2),
-        "elevation_loss_m": round(total_elevation_loss, 2),
-        "max_slope_percent": round(maximum_slope, 2),
-        "average_slope_percent": round(average_slope, 2),
+    totals = {
+        "distance_km": total_distance,
+        "time_min": total_time,
+        "difficulty": average_difficulty,
+        "average_difficulty": average_difficulty,
+        "max_difficulty": maximum_difficulty,
+        "elevation": total_elevation_gain,
+        "elevation_gain": total_elevation_gain,
+        "elevation_gain_m": total_elevation_gain,
+        "elevation_loss_m": total_elevation_loss,
+        "max_slope_percent": maximum_slope,
+        "average_slope_percent": average_slope,
         "shelters_count": shelters_count,
         "difficulty_known": unknown_difficulty_edges == 0,
         "unknown_difficulty_edges": unknown_difficulty_edges,
@@ -427,6 +433,17 @@ def calculate_route_totals(
         "unknown_access_percent": round(100 * unknown_access_km / total_distance, 1) if total_distance else 0,
         "access_policy": "exclude_seasonal_and_conditional",
     }
+    return round_route_totals(totals) if round_values else totals
+
+
+def round_route_totals(totals):
+    """Preserve the presentation precision independently of route evaluation."""
+    fields = (
+        "distance_km", "time_min", "difficulty", "average_difficulty", "max_difficulty",
+        "elevation", "elevation_gain", "elevation_gain_m", "elevation_loss_m",
+        "max_slope_percent", "average_slope_percent",
+    )
+    return {**totals, **{key: round(totals[key], 2) for key in fields}}
 
 
 def calculate_route_weight(path, edges, criterion):

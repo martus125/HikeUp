@@ -3,14 +3,7 @@ import math
 import re
 
 from algorithms.weights import validate_criterion
-from models.experience_config import EXPERIENCE_LIMITS, ROUTE_PREFERENCE_CRITERIA
-
-
-CUSTOM_LIMIT_RANGES = {
-    "max_elevation_gain_m": (1, 10000),
-    "absolute_max_slope_percent": (5, 100),
-    "max_difficulty": (1, 6),
-}
+from models.experience_config import EXPERIENCE_LIMITS, ROUTE_PREFERENCE_CRITERIA, validate_custom_limits
 
 
 class ValidationError(ValueError):
@@ -59,12 +52,10 @@ def profile_data(data):
         raise ValidationError("Preferencja schronisk musi mieć wartość true lub false.")
     custom_limits = data.get("custom_limits")
     if "custom_limits" in data:
-        if not isinstance(custom_limits, dict) or custom_limits.keys() - CUSTOM_LIMIT_RANGES.keys():
-            raise ValidationError("Nieprawidłowe pola własnych limitów.")
-        for key, value in custom_limits.items():
-            minimum, maximum = CUSTOM_LIMIT_RANGES[key]
-            if type(value) is not int or not minimum <= value <= maximum:
-                raise ValidationError(f"{key}: podaj liczbę całkowitą od {minimum} do {maximum}.")
+        try:
+            validate_custom_limits(custom_limits)
+        except ValueError as error:
+            raise ValidationError(str(error)) from error
     return age, level, preference, shelters, custom_limits
 
 
@@ -97,6 +88,8 @@ def route_input(data):
         validate_criterion(data["criterion"])
     if "algorithm" in data:
         validate_algorithm(data["algorithm"])
+    if "personalization_enabled" in data and type(data["personalization_enabled"]) is not bool:
+        raise ValidationError("personalization_enabled musi mieć wartość true lub false.")
     return points
 
 

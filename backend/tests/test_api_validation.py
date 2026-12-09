@@ -27,7 +27,6 @@ def favorite():
     ("age_years", -1), ("age_years", 0), ("age_years", 121),
     ("age_years", True), ("age_years", 20.5), ("age_years", "25"),
     ("age_years", []), ("experience_level", "wizard"),
-    ("experience_level", "expert"), ("experience_level", "senior"),
     ("experience_level", []), ("route_preference", {}),
     ("route_preference", "unknown"), ("prefer_shelters", "false"),
     ("prefer_shelters", 1), ("prefer_shelters", None),
@@ -88,7 +87,7 @@ def test_saved_custom_limits_change_route_recommendation(auth_app, small_context
     custom = next(route for route in response.json["routes"] if route["algorithm"] == "custom_hikeup")
     assert custom["recommendation_status"] == "difficult_route"
     assert custom["profile_evaluation"]["limits"]["absolute_max_slope_percent"] == 10
-    assert custom["profile_evaluation"]["limits"]["max_difficulty"] == 6
+    assert custom["profile_evaluation"]["limits"]["max_difficulty"] == 5
 
 
 @pytest.mark.parametrize("payload", [

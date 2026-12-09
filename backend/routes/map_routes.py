@@ -226,6 +226,7 @@ def build_single_route_response(
         "criterion": criterion,
         "metrics": metrics,
         "totals": totals,
+        "raw_totals": route_result.get("raw_totals"),
         "profile_evaluation": route_result.get("profile_evaluation") or {},
         "warnings": route_result.get("warnings", []),
         "recommendation_status": route_result.get(
@@ -299,11 +300,27 @@ def combine_route_legs(key, legs, stops, context, criterion, limits, personalize
     )
     metrics = {
         field: sum(leg["metrics"].get(field, 0) for leg in legs)
-        for field in SearchMetrics().as_dict()
+        for field in SearchMetrics.ADDITIVE_FIELDS
     }
     evaluation, extra = {}, {}
     if key == "custom_hikeup":
         extra["personalization_enabled"] = personalized
+        leg_metrics = [leg["metrics"] for leg in legs]
+        for field in (
+            "internal_searches", "internal_searches_succeeded", "internal_searches_failed",
+            "candidates_generated", "candidates_unique", "candidates_eligible", "shelter_attempts",
+            "candidate_totals_time_ns", "additional_selection_time_ns",
+        ):
+            metrics[field] = sum(values.get(field, 0) for values in leg_metrics)
+        metrics["baseline_reused_by_leg"] = [values.get("baseline_reused", False) for values in leg_metrics]
+        metrics["baseline_reused"] = any(metrics["baseline_reused_by_leg"])
+        baseline_times = [values.get("baseline_search_time_ns") for values in leg_metrics]
+        metrics["baseline_search_time_ns"] = (
+            None if None in baseline_times else sum(baseline_times)
+        )
+        metrics["selected_candidate_sources_by_leg"] = [
+            values.get("selected_candidate_sources", []) for values in leg_metrics
+        ]
         if personalized:
             shortest = sum(leg["metrics"]["shortest_distance_km"] for leg in legs)
             evaluation = evaluate_route_profile(
@@ -335,6 +352,9 @@ def combine_route_legs(key, legs, stops, context, criterion, limits, personalize
     result = build_algorithm_result(
         key, path, round_route_totals(totals), metrics, criterion, sum(leg["route_weight"] for leg in legs),
         profile_evaluation=evaluation, warnings=evaluation.get("warnings"), extra=extra,
+        raw_totals=totals,
+        raw_route_weight=sum(leg.get("raw_totals", {}).get("route_weight", leg["route_weight"])
+                             for leg in legs),
     )
     return result, list(zip(stop_indexes[1:-1], stops[1:-1]))
 
@@ -416,6 +436,7 @@ def route():
                 if len(results) != len(legs):
                     continue
                 algorithm_legs[key] = results
+                response_start = time.perf_counter_ns()
                 result, stop_positions = results[0], []
                 if waypoints:
                     result, stop_positions = combine_route_legs(
@@ -443,6 +464,7 @@ def route():
                     )
                 for index, point in stop_positions:
                     response["path"][index]["name"] = point["name"]
+                response["api_response_preparation_time_ns"] = time.perf_counter_ns() - response_start
                 routes.append(response)
             except Exception as error:
                 algorithm_errors[key] = str(error)

@@ -1,6 +1,6 @@
 import heapq
 import math
-from time import perf_counter
+from time import perf_counter_ns
 
 from algorithms.common import (
     SHELTER_TYPES, SearchMetrics, build_algorithm_result, build_edge_map,
@@ -261,20 +261,41 @@ def visited_shelters(path, shelters):
 
 def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None,
                     baseline_route=None, points=None, routing_context=None,
-                    personalization_enabled=True):
+                    personalization_enabled=True, *, metrics=None):
     """Tworzy warianty, ocenia ograniczenia i wybiera najlepszy z kandydatów."""
-    start_time = perf_counter()
+    call_start = perf_counter_ns()
     validate_criterion(criterion)
-    limits = {**get_limits("intermediate"), **(user_limits or {})}
+    prep_start = perf_counter_ns()
     graph = routing_context.graph if routing_context is not None else build_graph(edges)
     edge_lookup = routing_context.edges_by_nodes if routing_context is not None else build_edge_map(edges)
     node_lookup = routing_context.nodes_by_id if routing_context is not None else None
-    metrics = SearchMetrics()
+    metrics = metrics if metrics is not None else SearchMetrics()
+    stats = metrics.custom = {
+        "internal_searches": 0, "internal_searches_succeeded": 0, "internal_searches_failed": 0,
+        "candidates_generated": 0, "candidates_unique": 0, "candidates_eligible": 0,
+        "shelter_attempts": 0, "candidate_totals_time_ns": 0, "baseline_reused": False,
+        "baseline_search_time_ns": 0, "additional_selection_time_ns": 0,
+        "selected_candidate_sources": [],
+    }
+    selection_start = perf_counter_ns()
+    metrics.graph_preparation_time_ns = selection_start - prep_start
+
+    def finish_selection():
+        metrics.finish_selection(selection_start)
+        stats["additional_selection_time_ns"] = metrics.route_selection_time_ns
+        if not stats["baseline_reused"]:
+            stats["additional_selection_time_ns"] -= stats["baseline_search_time_ns"]
+
     if start not in graph or end not in graph:
+        finish_selection()
+        metrics.finish(call_start)
         return None
+
+    limits = {**get_limits("intermediate"), **(user_limits or {})}
 
     def search(selected_criterion, constrained=False, profile_weight=False,
                route_start=start, route_end=end, allowed_edges=None, weight_override=None):
+        search_start = perf_counter_ns()
         if weight_override is not None:
             weight = weight_override
         elif profile_weight:
@@ -291,15 +312,20 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
             edge_allowed=allowed,
         )
         path = reconstruct_path(previous, route_end) if route_end in scores else None
+        metrics.search_time_ns += perf_counter_ns() - search_start
+        stats["internal_searches"] += 1
+        stats["internal_searches_succeeded" if path else "internal_searches_failed"] += 1
         return path, scores.get(route_end)
 
     def totals_for(path):
         key = tuple(path)
         if key not in totals_cache:
+            totals_start = perf_counter_ns()
             totals_cache[key] = calculate_route_totals(
                 path, edges, nodes=nodes, points=points,
                 edge_map=edge_lookup, node_lookup=node_lookup, round_values=False,
             )
+            stats["candidate_totals_time_ns"] += perf_counter_ns() - totals_start
         return totals_cache[key]
 
     totals_cache = {}
@@ -311,22 +337,31 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         and baseline_path[0] == start and baseline_path[-1] == end
         and all((left, right) in edge_lookup for left, right in zip(baseline_path, baseline_path[1:]))
     )
+    stats["baseline_reused"] = reuse_baseline
     if reuse_baseline:
+        stats["baseline_search_time_ns"] = baseline_route.get("metrics", {}).get("route_selection_time_ns")
         baseline_weight = _path_cost(baseline_path, edge_lookup, criterion)
     else:
         baseline_path, baseline_weight = search(criterion)
+        stats["baseline_search_time_ns"] = metrics.search_time_ns
     if not personalization_enabled:
+        finish_selection()
         if not baseline_path:
+            metrics.finish(call_start)
             return None
+        stats["candidates_generated"] = stats["candidates_unique"] = 1
+        stats["selected_candidate_sources"] = ["dijkstra_baseline"]
         totals = totals_for(baseline_path)
+        metrics.result_totals_time_ns = stats["candidate_totals_time_ns"]
+        stats["candidate_totals_time_ns"] = 0
         message = "Trasa ogólna według wybranego kryterium, bez ustawień profilu."
         evaluation = {
             "personalization_enabled": False, "experience_level": None,
             "recommendation_status": "unpersonalized", "message": message, "warnings": [],
         }
-        metrics.execution_time_ms = round((perf_counter() - start_time) * 1000, 3)
+        metrics.finish(call_start)
         return build_algorithm_result(
-            algorithm="custom_hikeup", path=baseline_path, totals=round_route_totals(totals),
+            algorithm="custom_hikeup", path=baseline_path, totals=round_route_totals(totals), raw_totals=totals,
             criterion=criterion, route_weight=baseline_weight, profile_evaluation=evaluation,
             metrics={**metrics.as_dict(),
                      "baseline_reused": reuse_baseline, "personalization_enabled": False},
@@ -358,6 +393,8 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         if path:
             candidate_paths.append(("profile_constrained_descent", path))
     if not candidate_paths:
+        finish_selection()
+        metrics.finish(call_start)
         return None
 
     baseline_distance = max(0.0, as_number(totals_for(distance_path).get("distance_km"), 0)) if distance_path else 0.0
@@ -421,6 +458,7 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
                 if individual_limits_met(standard["evaluation"]):
                     shelter_options.append(standard)
                 continue
+            stats["shelter_attempts"] += 1
             first, _ = search(criterion, allowed_edges=shelter_edge_filter,
                               route_start=start, route_end=shelter_id)
             second, _ = search(criterion, allowed_edges=shelter_edge_filter,
@@ -469,6 +507,19 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
                 message = "Znaleziono trasę przez schronisko, zgodną z limitami profilu."
                 reason = "safe_with_shelter_within_extra_limit"
 
+    finish_selection()
+    stats.update(
+        candidates_generated=len(candidate_paths) + len(candidates) - len(seen),
+        candidates_unique=len({tuple(candidate["path"]) for candidate in candidates}),
+        candidates_eligible=len({
+            tuple(candidate["path"]) for candidate in candidates
+            if candidate["evaluation"]["within_safety_limits"]
+            and candidate["evaluation"]["reasonable_detour"]
+            and not candidate.get("shelter_rejection_reasons")
+        }),
+        selected_candidate_sources=selected["sources"],
+    )
+
     evaluation = {
         **selected["evaluation"], "recommendation_status": status, "message": message,
         "selection_reason": reason, "shelter_preference_enabled": prefer_shelters,
@@ -493,10 +544,11 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
     if rerouted:
         evaluation["warnings"].insert(0, "Wybrano przejście przez schronisko w granicach "
                                      "dodatkowego dystansu, czasu i podejścia.")
-    metrics.execution_time_ms = round((perf_counter() - start_time) * 1000, 3)
+    metrics.finish(call_start)
     extra = {"recommendation_status": status, "message": message}
     return build_algorithm_result(
         algorithm="custom_hikeup", path=selected["path"], totals=round_route_totals(selected["totals"]),
+        raw_totals=selected["totals"],
         criterion=criterion, route_weight=selected["route_weight"],
         profile_evaluation=evaluation, warnings=evaluation["warnings"], extra=extra,
         metrics={**metrics.as_dict(), "detour_ratio": evaluation["detour_ratio"],

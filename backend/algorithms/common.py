@@ -1,5 +1,6 @@
 import math
 from dataclasses import asdict, dataclass
+from time import perf_counter_ns
 
 from algorithms.access import allowed_directions, difficulty_is_known
 from algorithms.heuristics import haversine_km
@@ -18,16 +19,36 @@ SHELTER_TYPES = frozenset({"shelter"})
 
 @dataclass
 class SearchMetrics:
-    """
-    Metryki potrzebne do porównania algorytmów w pracy inżynierskiej.
-    """
+    """One route call's measurements, also available when it returns None."""
     visited_nodes: int = 0
     analyzed_edges: int = 0
     queue_pushes: int = 0
     execution_time_ms: float = 0.0
 
+    graph_preparation_time_ns: int = 0
+    route_selection_time_ns: int = 0
+    search_time_ns: int = 0
+    result_totals_time_ns: int = 0
+    custom: dict | None = None
+
+    ADDITIVE_FIELDS = (
+        "visited_nodes", "analyzed_edges", "queue_pushes", "execution_time_ms",
+        "graph_preparation_time_ns", "route_selection_time_ns", "search_time_ns",
+        "result_totals_time_ns",
+    )
+
     def as_dict(self):
-        return asdict(self)
+        values = asdict(self)
+        custom = values.pop("custom")
+        return {**values, **(custom or {})}
+
+    def finish_selection(self, selection_start, *, search_only=False):
+        self.route_selection_time_ns = perf_counter_ns() - selection_start
+        if search_only:
+            self.search_time_ns = self.route_selection_time_ns
+
+    def finish(self, call_start):
+        self.execution_time_ms = round((perf_counter_ns() - call_start) / 1_000_000, 3)
 
 
 def get_elevation_values(edge):
@@ -428,7 +449,7 @@ def calculate_route_totals(
         "difficulty_known": unknown_difficulty_edges == 0,
         "unknown_difficulty_edges": unknown_difficulty_edges,
         "unknown_difficulty_distance_km": round(unknown_difficulty_km, 3),
-        "unknown_difficulty_percent": round(100 * unknown_difficulty_km / total_distance, 1) if total_distance else 0,
+        "unknown_difficulty_percent": 100 * unknown_difficulty_km / total_distance if total_distance else 0,
         "unknown_access_distance_km": round(unknown_access_km, 3),
         "unknown_access_percent": round(100 * unknown_access_km / total_distance, 1) if total_distance else 0,
         "access_policy": "exclude_seasonal_and_conditional",
@@ -443,7 +464,11 @@ def round_route_totals(totals):
         "elevation", "elevation_gain", "elevation_gain_m", "elevation_loss_m",
         "max_slope_percent", "average_slope_percent",
     )
-    return {**totals, **{key: round(totals[key], 2) for key in fields}}
+    return {
+        **totals,
+        **{key: round(totals[key], 2) for key in fields},
+        "unknown_difficulty_percent": round(totals["unknown_difficulty_percent"], 1),
+    }
 
 
 def calculate_route_weight(path, edges, criterion):
@@ -484,6 +509,8 @@ def build_algorithm_result(
     profile_evaluation=None,
     warnings=None,
     extra=None,
+    raw_totals=None,
+    raw_route_weight=None,
 ):
     """Buduje wspólny, kompatybilny kontrakt wyniku algorytmu."""
     metrics_data = (
@@ -528,6 +555,11 @@ def build_algorithm_result(
         "total_elevation_gain_m": totals["elevation_gain_m"],
     }
 
+    if raw_totals is not None:
+        result["raw_totals"] = {
+            **raw_totals,
+            "route_weight": route_weight if raw_route_weight is None else raw_route_weight,
+        }
     if extra:
         result.update(extra)
 

@@ -7,7 +7,7 @@ import time
 from algorithms.dijkstra import calculate_route as calculate_dijkstra
 from algorithms.astar import calculate_route as calculate_astar
 from algorithms.greedy import calculate_route as calculate_greedy
-from algorithms.custom import calculate_route as calculate_custom_hikeup, evaluate_route_profile, FALLBACK_MESSAGE, map_shelters, visited_shelters, individual_limits_met
+from algorithms.custom import calculate_route as calculate_custom_hikeup, evaluate_route_profile, FALLBACK_MESSAGE, map_shelters, visited_shelters, individual_limits_allow_candidate
 from algorithms.common import SearchMetrics, build_algorithm_result, calculate_route_totals, round_route_totals, list_shelters_near_route
 from algorithms.weights import validate_criterion
 from models.experience_config import (
@@ -183,12 +183,7 @@ def build_single_route_response(
         "time",
         default=0,
     )
-    difficulty = get_total_value(
-        route_result,
-        totals,
-        "difficulty",
-        default=0,
-    )
+    difficulty = totals.get("difficulty")
     elevation_gain = get_total_value(
         route_result,
         totals,
@@ -332,7 +327,11 @@ def combine_route_legs(key, legs, stops, context, criterion, limits, personalize
                 if evaluation["within_safety_limits"] and evaluation["reasonable_detour"]
                 else "difficult_route"
             )
-            if extra["recommendation_status"] == "difficult_route":
+            if (evaluation["constraint_checks"]["max_difficulty"]["status"] == "unverified"
+                    and not evaluation["safety_violations"] and evaluation["reasonable_detour"]):
+                extra.update(recommendation_status="unverified_route",
+                             message="Limit trudności niezweryfikowany.")
+            elif extra["recommendation_status"] == "difficult_route":
                 extra["message"] = FALLBACK_MESSAGE
             evaluation["recommendation_status"] = extra["recommendation_status"]
             leg_evaluations = [leg["profile_evaluation"] for leg in legs]
@@ -460,7 +459,7 @@ def route():
                     evaluation["shelters_visited_count"] = len({item["routing_node_id"] for item in visits})
                     evaluation["shelter_preference_matched"] = (
                         evaluation["shelter_preference_enabled"] and bool(visits)
-                        and individual_limits_met(evaluation)
+                        and individual_limits_allow_candidate(evaluation)
                     )
                 for index, point in stop_positions:
                     response["path"][index]["name"] = point["name"]

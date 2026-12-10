@@ -21,11 +21,12 @@ METADATA_FIELDS = ("scenario_id", "source", "source_url", "acquisition_date", "r
                    "start_lat", "start_lon", "end_lat", "end_lon", "notes")
 PARAMETERS = ("distance_km", "time_min", "elevation_gain_m", "elevation_loss_m", "max_slope_percent")
 TOTALS = (*PARAMETERS, "average_slope_percent", "max_difficulty", "average_difficulty",
-          "route_weight", "unknown_difficulty_percent")
+          "route_weight", "max_known_sac", "unknown_difficulty_distance_km", "unknown_difficulty_percent")
 COUNTERS = ("visited_nodes", "analyzed_edges", "queue_pushes", "route_selection_time_ns",
             "execution_time_ms")
+MODEL_FIELDS = ("unknown_sac_cost", "time_model_version", "steep_descent_degrees", "steep_descent_percent")
 ROUTE_FIELDS = ("scenario_id", "category", "algorithm", "criterion", "status",
-                *TOTALS, *COUNTERS, "json_file", "gpx_file", "diagnostic")
+                *MODEL_FIELDS, *TOTALS, *COUNTERS, "json_file", "gpx_file", "diagnostic")
 
 
 def read_table(path, fields):

@@ -87,7 +87,7 @@ def test_saved_custom_limits_change_route_recommendation(auth_app, small_context
     custom = next(route for route in response.json["routes"] if route["algorithm"] == "custom_hikeup")
     assert custom["recommendation_status"] == "difficult_route"
     assert custom["profile_evaluation"]["limits"]["absolute_max_slope_percent"] == 10
-    assert custom["profile_evaluation"]["limits"]["max_difficulty"] == 5
+    assert custom["profile_evaluation"]["limits"]["max_difficulty"] == 6
 
 
 @pytest.mark.parametrize("payload", [
@@ -194,6 +194,7 @@ def test_favorite_preserves_the_selected_algorithm_and_geometry(auth_app, small_
     csrf = sign_in(client)
     data = favorite()
     data["path"]["algorithm"] = "custom_hikeup"
+    data["time_min"] = 999
     with patch("routes.favorite_routes.load_routing_context", return_value=small_context), patch(
         "routes.favorite_routes.add_favorite_route", return_value={"success": True, "favorite_id": 12},
     ) as save:
@@ -204,6 +205,7 @@ def test_favorite_preserves_the_selected_algorithm_and_geometry(auth_app, small_
     assert path["algorithm"] == "custom_hikeup"
     assert path["positions"] == [[49.0, 19], [49.001, 19]]
     assert path["time_min"] == 2.4
+    assert path["time_model_version"] == "naismith-langmuir-steep-descent-v1"
 
 
 @pytest.mark.parametrize("path", ["/api/login", "/api/register"])

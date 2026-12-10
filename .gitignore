@@ -26,6 +26,8 @@ dist-ssr/
 
 # Local research runs
 /research/01_route_comparison/results/*/
+/research/02_personalization/results/*/
+/research/03_performance/results/*/
 
 # Logs and temporary files
 logs/

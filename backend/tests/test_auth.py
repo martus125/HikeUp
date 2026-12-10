@@ -139,6 +139,8 @@ def test_route_ignores_forged_user_id(auth_app):
         response = client.post("/api/route", json={"start": "A", "end": "B", "user_id": 99}, headers={"X-CSRF-Token": csrf})
         assert response.status_code == 200
         profile.assert_called_once_with(7)
+        custom = next(r for r in response.get_json()["routes"] if r["algorithm"] == "custom_hikeup")
+        assert custom["profile_evaluation"]["experience_level"] == "advanced"
 
 
 def test_logout_revokes_cookie_copied_to_another_client(auth_app):

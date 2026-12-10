@@ -28,14 +28,29 @@ import {
   getPointName,
   getUniqueSortedPoints,
   normalizePointList,
+  ROUTE_CRITERION_LABELS,
 } from "./utils/points";
 
 const DEFAULT_EXPERIENCE_LEVEL = "intermediate";
+const EXPERIENCE_LEVELS = {
+  beginner: {
+    label: "Początkujący",
+    description: "Preferuje łatwiejsze trasy o mniejszych nachyleniach i przewyższeniach.",
+  },
+  intermediate: {
+    label: "Średniozaawansowany",
+    description: "Preferuje zrównoważone trasy o umiarkowanej trudności.",
+  },
+  advanced: {
+    label: "Zaawansowany",
+    description: "Dopuszcza wymagające technicznie trasy i większe przewyższenia.",
+  },
+};
 const MAX_WAYPOINTS = 5;
 const CUSTOM_LIMIT_FIELDS = [
   { key: "max_distance_km", label: "Maksymalny dystans (km)", min: 0, max: 1000, step: "any" },
   { key: "max_time_min", label: "Maksymalny czas (min)", min: 0, max: 14400 },
-  { key: "max_elevation_loss_m", label: "Maksymalna suma zej?? (m)", min: 0, max: 10000 },
+  { key: "max_elevation_loss_m", label: "Maksymalna suma zejść (m)", min: 0, max: 10000 },
   { key: "max_elevation_gain_m", label: "Maksymalna suma podejść (m)", min: 1, max: 10000 },
   { key: "absolute_max_slope_percent", label: "Maksymalne nachylenie (%)", min: 5, max: 100 },
   { key: "max_difficulty", label: "Maksymalna trudność SAC (1–6)", min: 1, max: 6 },
@@ -52,26 +67,18 @@ function parseFavoritePath(path) {
   }
 }
 
-// Dobieranie kryterium trasy do preferencji użytkownika.
-// Stare angielskie wartości pozostają obsługiwane dla istniejących profili.
-function getCriterionFromPreference(routePreference) {
-  if (routePreference === "najkrótsza" || routePreference === "shortest") {
-    return "distance";
-  }
+const ROUTE_PREFERENCE_ALIASES = new Map([
+  ["najkrótsza", "distance"], ["najkrotsza", "distance"], ["shortest", "distance"],
+  ["najszybsza", "time"], ["fastest", "time"],
+  ["najłatwiejsza", "difficulty"], ["najlatwiejsza", "difficulty"],
+  ["easy", "difficulty"], ["easiest", "difficulty"],
+  ["najmniejsze przewyższenie", "elevation"], ["najmniejsze przewyzszenie", "elevation"],
+]);
 
-  if (routePreference === "najszybsza" || routePreference === "fastest") {
-    return "time";
-  }
-
-  if (routePreference === "najłatwiejsza" || routePreference === "easy") {
-    return "difficulty";
-  }
-
-  if (routePreference === "najmniejsze przewyższenie") {
-    return "elevation";
-  }
-
-  return DEFAULT_ROUTE_CRITERION;
+function normalizeRoutePreference(preference) {
+  if (typeof preference !== "string") return "";
+  const key = preference.trim().toLowerCase();
+  return ROUTE_PREFERENCE_ALIASES.get(key) ?? (Object.hasOwn(ROUTE_CRITERION_LABELS, key) ? key : "");
 }
 
 function App() {
@@ -153,7 +160,7 @@ function App() {
     let cancelled = false;
     getUserProfile().then((data) => {
       if (!cancelled && !criterionChosen.current) {
-        setCriterion(getCriterionFromPreference(data.route_preference));
+        setCriterion(normalizeRoutePreference(data.route_preference) || DEFAULT_ROUTE_CRITERION);
       }
     }).catch((error) => {
       if (!cancelled) console.error("Could not load route preference:", error);
@@ -358,7 +365,7 @@ function App() {
         profileEvaluation: route.profile_evaluation || null,
         visitedShelters: route.visited_shelters || [],
         warnings: Array.isArray(route.warnings)
-          ? route.warnings.filter((warning) => !warning.startsWith("Brak potwierdzonej trudności dla "))
+          ? route.warnings
           : [],
         recommendationStatus:
           route.recommendation_status || "recommended",
@@ -530,7 +537,7 @@ function App() {
           userId: user.id,
           name: favoriteData.route_name,
           distance: favoriteData.distance_km,
-          time: favoriteData.time_min,
+          time: data.path?.time_min ?? favoriteData.time_min,
           elevation: favoriteData.elevation_gain_m,
           criterion: favoriteData.criterion,
           path: data.path || favoriteData.path,
@@ -606,7 +613,7 @@ function App() {
       setProfile({
         age_years: data.age_years || "",
         experience_level: data.experience_level || DEFAULT_EXPERIENCE_LEVEL,
-        route_preference: data.route_preference || "",
+        route_preference: normalizeRoutePreference(data.route_preference),
         prefer_shelters: Boolean(data.prefer_shelters),
         custom_limits: data.custom_limits || {},
       });
@@ -634,7 +641,7 @@ function App() {
         ),
       });
 
-      selectCriterion(getCriterionFromPreference(profile.route_preference));
+      selectCriterion(profile.route_preference || DEFAULT_ROUTE_CRITERION);
       setRouteResult(null);
       alert(data.message || "Profil zaktualizowany!");
       setShowUserPanel(false);
@@ -735,6 +742,7 @@ function App() {
                 Poziom doświadczenia
                 <select
                   value={profile.experience_level}
+                  aria-describedby="experience-description"
                   onChange={(event) =>
                     setProfile({
                       ...profile,
@@ -742,12 +750,13 @@ function App() {
                     })
                   }
                 >
-                  <option value="beginner">Podstawowy</option>
-                  <option value="intermediate">Średniozaawansowany</option>
-                  <option value="advanced">Zaawansowany</option>
-                  <option value="expert">Ekspert</option>
-                  <option value="senior">Senior (łagodniejsze trasy)</option>
+                  {Object.entries(EXPERIENCE_LEVELS).map(([level, { label }]) => (
+                    <option key={level} value={level}>{label}</option>
+                  ))}
                 </select>
+                <small id="experience-description">
+                  {EXPERIENCE_LEVELS[profile.experience_level]?.description}
+                </small>
               </label>
 
               <label>
@@ -762,12 +771,9 @@ function App() {
                   }
                 >
                   <option value="">Wybierz trasę</option>
-                  <option value="najkrótsza">Najkrótsza</option>
-                  <option value="najszybsza">Najszybsza</option>
-                  <option value="najłatwiejsza">Najłatwiejsza</option>
-                  <option value="najmniejsze przewyższenie">
-                    Najmniejsze przewyższenie
-                  </option>
+                  {Object.entries(ROUTE_CRITERION_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
                 </select>
               </label>
 
@@ -776,6 +782,7 @@ function App() {
                 onInvalid={(event) => { event.currentTarget.open = true; }}
               >
                 <summary>Własne limity trasy</summary>
+                <p><small>Aby przywrócić ustawienie domyślne, wyczyść pole i zapisz profil.</small></p>
                 <div className="profile-limit-fields">
                   {CUSTOM_LIMIT_FIELDS.map(({ key, label, min, max, step = "1" }) => (
                     <label key={key}>
@@ -785,7 +792,7 @@ function App() {
                         min={min}
                         max={max}
                         step={step}
-                        placeholder="Domyślnie z profilu"
+                        placeholder="Brak własnego limitu"
                         value={profile.custom_limits[key] ?? ""}
                         onChange={(event) => {
                           const value = event.target.value;

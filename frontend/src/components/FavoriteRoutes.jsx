@@ -1,3 +1,4 @@
+import { ROUTE_CRITERION_LABELS } from "../utils/points";
 import { useState } from "react";
 
 const ALGORITHM_LABELS = {
@@ -48,9 +49,9 @@ export function FavoriteRoutes({ user, favoriteRoutes, onDelete, onShow, onCalcu
           <h3>{route.name}</h3>
           {route.path?.algorithm && <p>{ALGORITHM_LABELS[route.path.algorithm]}</p>}
           <p>Dystans: {route.distance.toFixed(1)} km</p>
-          <p>Czas: {route.time} min</p>
+          <p>{route.path?.time_model_version ? "Czas przejścia" : "Zapisany czas"}: {route.time} min</p>
           <p>Przewyższenie: {route.elevation} m</p>
-          <p>Kryterium: {route.criterion}</p>
+          <p>Kryterium: {ROUTE_CRITERION_LABELS[route.criterion] ?? route.criterion}</p>
           <div className="favorite-route-actions">
           {route.path?.positions?.length > 1 && (
             <button type="button" className="favorite-route-calculate" onClick={() => onShow(route)}>

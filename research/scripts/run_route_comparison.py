@@ -17,10 +17,20 @@ from export_gpx import coordinate, export_gpx
 
 from algorithms import astar, custom, dijkstra, greedy
 from algorithms.common import SearchMetrics, make_directional_edge
-from algorithms.weights import edge_weight
+from algorithms.weights import (
+    STEEP_DESCENT_DEGREES, STEEP_DESCENT_PERCENT, TIME_MODEL_VERSION, UNKNOWN_SAC_COST,
+    edge_weight,
+)
 from config import FULL_MAP_FILE, POI_FILE
 from services.map_service import extract_edge_geometry
 from services.routing_context import load_routing_context
+
+MODEL_SETTINGS = {
+    "unknown_sac_cost": UNKNOWN_SAC_COST,
+    "time_model_version": TIME_MODEL_VERSION,
+    "steep_descent_degrees": STEEP_DESCENT_DEGREES,
+    "steep_descent_percent": STEEP_DESCENT_PERCENT,
+}
 
 ALGORITHMS = {
     "dijkstra": dijkstra.calculate_route, "astar": astar.calculate_route,
@@ -75,16 +85,19 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True, encoding="utf-8").strip()
 
 
-def prepare_run(study, selected, criteria, tolerance):
+def selected_scenarios(study, selected):
     scenarios = load_scenarios(study / "scenarios.csv")
-    metadata = load_metadata(study / "reference_metadata.csv")
     enabled = [s for s in scenarios if s["enabled"] and (selected is None or s["scenario_id"] == selected)]
     if not enabled:
         raise ValueError("Brak pasujących aktywnych scenariuszy")
+    return enabled
+
+
+def run_provenance(output):
     now = datetime.now().astimezone()
-    run = study / "results" / f"{now:%Y%m%dT%H%M%S}-{uuid4().hex[:8]}"
+    run = output / f"{now:%Y%m%dT%H%M%S}-{uuid4().hex[:8]}"
     status = git("status", "--porcelain")
-    manifest = {
+    return run, {
         "run_id": run.name, "executed_at": now.isoformat(), "commit": git("rev-parse", "HEAD"),
         "git_dirty": bool(status), "git_status_porcelain": status.splitlines(),
         "python": platform.python_version(),
@@ -95,16 +108,24 @@ def prepare_run(study, selected, criteria, tolerance):
                           for folder in (ROOT / "research" / "scripts", ROOT / "backend" / "algorithms",
                                          ROOT / "backend" / "services", ROOT / "backend" / "models")
                           for path in sorted(folder.glob("*.py"))},
+    }
+
+
+def prepare_run(study, selected, criteria, tolerance):
+    enabled = selected_scenarios(study, selected)
+    metadata = load_metadata(study / "reference_metadata.csv")
+    run, manifest = run_provenance(study / "results")
+    manifest.update({
         "scenarios": enabled, "reference_metadata": metadata, "references": {},
         "configuration_sha256": {name: sha256(study / name)
                                  for name in ("scenarios.csv", "reference_metadata.csv")},
-        "settings": {"criteria": criteria, "algorithms": list(ALGORITHMS),
+        "settings": {**MODEL_SETTINGS, "criteria": criteria, "algorithms": list(ALGORITHMS),
                      "custom": {"personalization_enabled": False, "prefer_shelters": False,
                                 "baseline_route_supplied": False},
                      "variant": "A", "epsg": 2180, "buffers_m": BUFFERS,
                      "endpoint_tolerance_m": tolerance},
         "execution_order": [[s["scenario_id"], k, a] for s in enabled for k in criteria for a in ALGORITHMS],
-    }
+    })
     (run / "inputs" / "reference_gpx").mkdir(parents=True, exist_ok=False)
     for folder in ("generated_routes", "plots", "maps"):
         (run / folder).mkdir()
@@ -131,36 +152,47 @@ def prepare_run(study, selected, criteria, tolerance):
     return run, manifest
 
 
-def generate(ctx, scenario, algorithm, criterion, run):
-    key = scenario["scenario_id"]
+def search_route(ctx, scenario, algorithm, criterion, options):
     start, end = scenario["start_node_id"], scenario["end_node_id"]
-    artifact = run / "generated_routes" / f"{key}__{algorithm}__{criterion}"
-    row = {"scenario_id": key, "category": scenario["effective_category"],
-           "algorithm": algorithm, "criterion": criterion}
     metrics = SearchMetrics()
     result = None
+    status, diagnostic = "ok", ""
+    try:
+        if start not in ctx.nodes_by_id or end not in ctx.nodes_by_id:
+            status, diagnostic = "unknown_node", "ID spoza zbioru węzłów"
+        else:
+            result = ALGORITHMS[algorithm](ctx.nodes, ctx.edges, start, end, criterion,
+                                           routing_context=ctx, points=ctx.points, metrics=metrics, **options)
+            if result is None:
+                status, diagnostic = "no_route", "Brak połączenia w legalnym grafie"
+    except Exception as error:
+        status, diagnostic = "error", f"{type(error).__name__}: {error}"
+    return result, result["metrics"] if result is not None else metrics.as_dict(), status, diagnostic
+
+
+def generate(ctx, scenario, algorithm, criterion, run, *, variant=None, options=None, model_settings=None):
+    key = scenario["scenario_id"]
+    start, end = scenario["start_node_id"], scenario["end_node_id"]
+    artifact = run / "generated_routes" / f"{key}__{variant or algorithm}__{criterion}"
+    row = {**(model_settings or MODEL_SETTINGS), "scenario_id": key,
+           "category": scenario["effective_category"], "algorithm": algorithm, "criterion": criterion}
+    if options is None:
+        options = {"personalization_enabled": False} if algorithm == "custom" else {}
+    result, stats, status, diagnostic = search_route(ctx, scenario, algorithm, criterion, options)
+    row.update(status=status, diagnostic=diagnostic)
     geometry = None
     endpoints = None
     try:
-        if start not in ctx.nodes_by_id or end not in ctx.nodes_by_id:
-            row.update(status="unknown_node", diagnostic="ID spoza zbioru węzłów")
-        else:
+        if status != "unknown_node":
             endpoints = [node_coordinate(ctx.nodes_by_id[node]) for node in (start, end)]
-            extra = {"personalization_enabled": False} if algorithm == "custom" else {}
-            result = ALGORITHMS[algorithm](ctx.nodes, ctx.edges, start, end, criterion,
-                                           routing_context=ctx, points=ctx.points, metrics=metrics, **extra)
-            if result is None:
-                row.update(status="no_route", diagnostic="Brak połączenia w legalnym grafie")
-            else:
-                row.update({field: result["raw_totals"].get(field) for field in TOTALS})
-                geometry = route_geometry(ctx, result["path"], criterion, row["route_weight"])
-                gpx = artifact.with_suffix(".gpx")
-                export_gpx(gpx, geometry, artifact.name)
-                row.update(status="ok", gpx_file=gpx.relative_to(run).as_posix())
+        if result is not None:
+            row.update({field: result["raw_totals"].get(field) for field in TOTALS})
+            geometry = route_geometry(ctx, result["path"], criterion, row["route_weight"])
+            gpx = artifact.with_suffix(".gpx")
+            export_gpx(gpx, geometry, artifact.name)
+            row["gpx_file"] = gpx.relative_to(run).as_posix()
     except Exception as error:
-        row.update(status="geometry_error" if result is not None else "error",
-                   diagnostic=f"{type(error).__name__}: {error}")
-    stats = result["metrics"] if result is not None else metrics.as_dict()
+        row.update(status="geometry_error", diagnostic=f"{type(error).__name__}: {error}")
     row.update({field: stats.get(field) for field in COUNTERS})
     json_file = artifact.with_suffix(".json")
     row["json_file"] = json_file.relative_to(run).as_posix()

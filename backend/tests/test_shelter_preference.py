@@ -12,7 +12,7 @@ def node_at_distance(node_id, distance_m):
     return {'id': node_id, 'lat': 49.0 + math.degrees(distance_m / 6371000.0), 'lng': 20.0, 'elevation': 100}
 
 def flat_edge(start, end, distance_km):
-    return {'from': start, 'to': end, 'distance_km': distance_km, 'time_min': distance_km * 12, 'difficulty': 1, 'slope_percent': 0, 'elevation_gain_m': 0, 'elevation_loss_m': 0, 'elevation_change_m': 0}
+    return {'from': start, 'to': end, 'distance_km': distance_km, 'time_min': distance_km * 12, 'difficulty': 1, 'difficulty_known': True, 'slope_percent': 0, 'elevation_gain_m': 0, 'elevation_loss_m': 0, 'elevation_change_m': 0}
 SHELTER = {**node_at_distance('shelter/H', 0), 'type': 'shelter', 'nearest_routing_node_id': 'H', 'distance_to_trail_m': 0}
 
 @pytest.mark.parametrize(
@@ -144,3 +144,19 @@ def test_api_normalizes_legacy_osm_shelter_type_without_mutating_source():
         assert source[0]["type"] == OSM_SHELTER_TYPE
     finally:
         load_points.cache_clear()
+
+
+def test_unknown_sac_does_not_make_shelter_detour_look_easier(monkeypatch):
+    from algorithms import weights
+
+    monkeypatch.setattr(weights, "UNKNOWN_SAC_COST", 6)
+    nodes = [node_at_distance(key, 0) for key in ("S", "H", "T")]
+    direct = flat_edge("S", "T", 1)
+    to_shelter = {**flat_edge("S", "H", 0.5), "difficulty_known": False}
+    edges = [direct, to_shelter, flat_edge("H", "T", 0.5)]
+    limits = apply_shelter_preference(get_limits("beginner", {"max_difficulty": 2}), True)
+    result = calculate_route(nodes, edges, "S", "T", "distance", limits, points=[SHELTER])
+    assert result["path"] == ["S", "T"]
+    evaluation = result["profile_evaluation"]
+    assert not evaluation["shelter_preference_matched"]
+    assert "difficulty_limit" in evaluation["shelter_rejected_variants"][0]["reasons"]

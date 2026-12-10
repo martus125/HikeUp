@@ -42,13 +42,13 @@ SHELTER_PREFERENCE_BONUS_FACTOR = 0.95
 SHELTER_PREFERENCE_RADIUS_M = 1000.0
 EXPERIENCE_LIMITS = {
     "beginner": {
-        "name": "Podstawowy",
+        "name": "Początkujący",
         "max_slope_percent": 15,           # Preferowany maksymalny % nachylenia
-        "absolute_max_slope_percent": 45,  # Twarda granica rekomendacji
+        "absolute_max_slope_percent": 40,  # Twarda granica rekomendacji
         "max_difficulty": 2,                # Skala SAC 1-6
-        "max_elevation_gain_m": 300,        # Max przewyższenie w górę na trasę
+        "max_elevation_gain_m": 400,        # Max przewyższenie w górę na trasę
         "max_consecutive_steep": 500,       # Max długość stromego fragmentu (m)
-        "preferred_elevation_per_hour": 150, # Idealne tempo (m/h)
+        "preferred_elevation_per_hour": 200, # Tempo podejścia w koszcie Custom (m/h)
         "max_detour_ratio": 1.30,
         "max_acceptable_detour_ratio": 1.50,
         "max_reasonable_slope_percent": 100,
@@ -60,11 +60,11 @@ EXPERIENCE_LIMITS = {
     "intermediate": {
         "name": "Średniozaawansowany",
         "max_slope_percent": 25,
-        "absolute_max_slope_percent": 70,
+        "absolute_max_slope_percent": 65,
         "max_difficulty": 4,
-        "max_elevation_gain_m": 700,
+        "max_elevation_gain_m": 800,
         "max_consecutive_steep": 1000,
-        "preferred_elevation_per_hour": 250,
+        "preferred_elevation_per_hour": 350,
         "max_detour_ratio": 1.35,
         "max_acceptable_detour_ratio": 1.50,
         "max_reasonable_slope_percent": 100,
@@ -76,11 +76,11 @@ EXPERIENCE_LIMITS = {
     "advanced": {
         "name": "Zaawansowany",
         "max_slope_percent": 35,
-        "absolute_max_slope_percent": 85,
-        "max_difficulty": 5,
-        "max_elevation_gain_m": 1200,
-        "max_consecutive_steep": 1500,
-        "preferred_elevation_per_hour": 400,
+        "absolute_max_slope_percent": 100,
+        "max_difficulty": 6,
+        "max_elevation_gain_m": 1500,
+        "max_consecutive_steep": 2000,
+        "preferred_elevation_per_hour": 500,
         "max_detour_ratio": 1.35,
         "max_acceptable_detour_ratio": 1.45,
         "max_reasonable_slope_percent": 100,
@@ -89,39 +89,14 @@ EXPERIENCE_LIMITS = {
         "elevation_penalty_factor": 0.20,
         "limit_excess_penalty_factor": 0.40,
     },
-    "expert": {
-        "name": "Ekspert",
-        "max_slope_percent": 50,
-        "absolute_max_slope_percent": 100,
-        "max_difficulty": 6,
-        "max_elevation_gain_m": 0,
-        "max_consecutive_steep": 0,
-        "preferred_elevation_per_hour": 600,
-        "max_detour_ratio": 1.35,
-        "max_acceptable_detour_ratio": 1.45,
-        "max_reasonable_slope_percent": 100,
-        "slope_penalty_factor": 0.20,
-        "difficulty_penalty_factor": 0.15,
-        "elevation_penalty_factor": 0.10,
-        "limit_excess_penalty_factor": 0.25,
-    },
-    "senior": {
-        "name": "Senior",
-        "max_slope_percent": 10,
-        "absolute_max_slope_percent": 30,
-        "max_difficulty": 2,
-        "max_elevation_gain_m": 250,
-        "max_consecutive_steep": 300,
-        "preferred_elevation_per_hour": 120,
-        "max_detour_ratio": 1.30,
-        "max_acceptable_detour_ratio": 1.50,
-        "max_reasonable_slope_percent": 100,
-        "slope_penalty_factor": 1.80,
-        "difficulty_penalty_factor": 1.40,
-        "elevation_penalty_factor": 1.00,
-        "limit_excess_penalty_factor": 2.40,
-    },
 }
+
+LEGACY_EXPERIENCE_LEVELS = {"expert": "advanced", "senior": "beginner"}
+
+
+def normalize_experience_level(experience_level):
+    """Mapuje historyczne identyfikatory zapisanych profili."""
+    return LEGACY_EXPERIENCE_LEVELS.get(experience_level, experience_level)
 
 
 def get_limits(experience_level, custom_limits=None):
@@ -129,11 +104,12 @@ def get_limits(experience_level, custom_limits=None):
     Pobierz limity dla danego poziomu doświadczenia.
     
     Args:
-        experience_level: str - jeden z kluczy EXPERIENCE_LIMITS
+        experience_level: str - aktualny lub historyczny identyfikator profilu
     
     Returns:
         dict - limity dla danego poziomu (lub intermediate jeśli nie znaleziony)
     """
+    experience_level = normalize_experience_level(experience_level)
     resolved_level = (
         experience_level
         if experience_level in EXPERIENCE_LIMITS

@@ -6,6 +6,8 @@ from psycopg2.extras import Json
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from models.experience_config import normalize_experience_level
+
 
 load_dotenv()
 
@@ -151,7 +153,7 @@ def verify_user(email, password):
                 "id": user_id,
                 "name": name,
                 "email": email,
-                "experience_level": experience_level,
+                "experience_level": normalize_experience_level(experience_level),
             },
         }
     except Exception as error:
@@ -301,7 +303,7 @@ def get_user_profile(user_id):
             return {
                 "user_id": profile[0],
                 "age_years": profile[1],              # ← ZMIANA
-                "experience_level": profile[2] or "",
+                "experience_level": normalize_experience_level(profile[2]) or "",
                 "route_preference": profile[3] or "",
                 "prefer_shelters": bool(profile[4]),
                 "custom_limits": profile[5] or {},
@@ -436,7 +438,7 @@ def find_auth_session(token_hash):
             "id": user_id,
             "name": name,
             "email": email,
-            "experience_level": experience_level,
+            "experience_level": normalize_experience_level(experience_level),
         },
         "csrf_token": csrf_token,
     }

@@ -5,18 +5,17 @@ import pytest
 
 import database
 from algorithms import astar, custom, dijkstra, greedy
-from models.experience_config import apply_shelter_preference, get_limits
+from algorithms.weights import custom_hikeup_edge_weight
+from models.experience_config import apply_shelter_preference, get_all_levels, get_limits
 from services.routing_context import build_routing_context
 from test_auth import auth_app, sign_in  # noqa: F401
 from validation import ValidationError, profile_data
 
 
 PROFILES = {
-    "beginner": (15, 45, 2, 300, 500, 150),
-    "intermediate": (25, 70, 4, 700, 1000, 250),
-    "advanced": (35, 85, 5, 1200, 1500, 400),
-    "expert": (50, 100, 6, 0, 0, 600),
-    "senior": (10, 30, 2, 250, 300, 120),
+    "beginner": (15, 40, 2, 400, 500, 200),
+    "intermediate": (25, 65, 4, 800, 1000, 350),
+    "advanced": (35, 100, 6, 1500, 2000, 500),
 }
 
 
@@ -28,6 +27,13 @@ def test_profiles_are_independent_and_accepted(level, expected):
     assert tuple(profile[key] for key in keys) == expected
     assert profile_data({"experience_level": level, "age_years": 25})[1] == level
     assert profile_data({"experience_level": level, "age_years": 85})[1] == level
+
+
+def test_only_current_profiles_are_selectable():
+    assert get_all_levels() == list(PROFILES)
+    for level in ("expert", "senior"):
+        with pytest.raises(ValidationError):
+            profile_data({"experience_level": level})
 
 
 @pytest.mark.parametrize("key,value", [
@@ -70,12 +76,27 @@ def context(edges, shelters=()):
     return build_routing_context(nodes, edges, points)
 
 
-def run(ctx, settings=None, *, enabled=True, prefer=False, baseline=None, criterion="distance"):
-    limits = apply_shelter_preference(get_limits("expert", settings), prefer)
+def run(ctx, settings=None, *, level="advanced", enabled=True, prefer=False, baseline=None, criterion="distance"):
+    limits = apply_shelter_preference(get_limits(level, settings), prefer)
     return custom.calculate_route(
         ctx.nodes, ctx.edges, "A", "T", criterion, user_limits=limits,
         routing_context=ctx, points=ctx.points, baseline_route=baseline, personalization_enabled=enabled,
     )
+
+
+def test_advanced_does_not_reward_difficulty_and_profile_pace_is_internal():
+    easy = edge("A", "T", 1, gain=150, difficulty=2, slope=15)
+    hard = {**easy, "difficulty": 5, "slope_percent": 30}
+    advanced = get_limits("advanced")
+    assert custom_hikeup_edge_weight(hard, "distance", advanced) > custom_hikeup_edge_weight(
+        easy, "distance", advanced,
+    )
+    slower = {**advanced, "preferred_elevation_per_hour": 200}
+    assert custom_hikeup_edge_weight(easy, "distance", slower) > custom_hikeup_edge_weight(
+        easy, "distance", advanced,
+    )
+    ctx = context([easy])
+    assert run(ctx, level="beginner")["totals"] == run(ctx)["totals"]
 
 
 @pytest.mark.parametrize("key,limit,actual,attr", [
@@ -161,7 +182,8 @@ def test_route_contract_off_and_unreachable_for_all_algorithms():
         assert algorithm.calculate_route(*args, "A", "T", routing_context=ctx)["path"] == ["A", "T"]
 
 
-def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app):
+@pytest.mark.parametrize("legacy,current", [("expert", "advanced"), ("senior", "beginner")])
+def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app, legacy, current):
     client = auth_app[0].test_client()
     headers = {"X-CSRF-Token": sign_in(client)}
     connection = MagicMock()
@@ -179,15 +201,24 @@ def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app):
     cursor.execute.side_effect = execute
     settings = {"max_distance_km": 1.25, "max_time_min": 0, "max_elevation_loss_m": 100,
                 "max_elevation_gain_m": 250, "absolute_max_slope_percent": 30, "max_difficulty": 2}
+    stored[7] = (7, 30, legacy, "distance", True, settings)
     with patch.object(database, "get_connection", return_value=connection):
-        for limits in (settings, None, {}):
-            payload = {"experience_level": "senior", "age_years": 30, "prefer_shelters": True}
+        profile = client.get("/api/profile").json
+        assert profile["experience_level"] == current
+        assert profile["custom_limits"] == settings
+        assert stored[7][2] == legacy
+        assert all(get_limits(current, settings)[key] == value for key, value in settings.items())
+        remaining = {key: value for key, value in settings.items() if key != "max_difficulty"}
+        for limits in (None, settings, remaining, {}):
+            payload = {"experience_level": "intermediate", "age_years": 30, "prefer_shelters": True}
             if limits is not None:
                 payload["custom_limits"] = limits
             assert client.put("/api/profile", json=payload, headers=headers).status_code == 200
             profile = client.get("/api/profile").json
-            assert profile["experience_level"] == "senior"
+            assert profile["experience_level"] == "intermediate"
             assert profile["custom_limits"] == (settings if limits is None else limits)
+            resolved = get_limits(profile["experience_level"], profile["custom_limits"])
+            assert resolved["max_difficulty"] == (2 if limits in (None, settings) else 4)
 
 
 def test_whole_itinerary_limits_shelter_lists_and_explicit_opt_out(auth_app):
@@ -195,7 +226,7 @@ def test_whole_itinerary_limits_shelter_lists_and_explicit_opt_out(auth_app):
     headers = {"X-CSRF-Token": sign_in(client)}
     ctx = context([edge("A", "B", 0.6), edge("B", "T", 0.6)],
                   [shelter("hut", "B"), {**shelter("near", "X"), "lat": 49.002}])
-    profile = {"experience_level": "expert", "prefer_shelters": True, "route_preference": "distance",
+    profile = {"experience_level": "advanced", "prefer_shelters": True, "route_preference": "distance",
                "custom_limits": {"max_distance_km": 1, "max_time_min": 12}}
     data = {"start": "A", "end": "T", "waypoints": ["B"], "algorithm": "custom_hikeup"}
     with patch("routes.map_routes.load_routing_context", return_value=ctx), patch.object(
@@ -218,3 +249,38 @@ def test_whole_itinerary_limits_shelter_lists_and_explicit_opt_out(auth_app):
         assert load.call_count == 1
         assert client.post("/api/route", json={**data, "personalization_enabled": "false"},
                            headers=headers).status_code == 400
+
+
+@pytest.mark.parametrize("sac,known,status", [
+    (2, True, "met"),
+    (5, True, "exceeded"),
+    (2, False, "unverified"),
+])
+def test_sac_provenance_cost_and_limit(sac, known, status, monkeypatch):
+    from algorithms import weights
+
+    monkeypatch.setattr(weights, "UNKNOWN_SAC_COST", 6)
+    segment = {**edge("A", "T", 1, difficulty=sac), "difficulty_known": known}
+    result = run(context([segment]), {"max_difficulty": 2})
+    evaluation = result["profile_evaluation"]
+    check = evaluation["constraint_checks"]["max_difficulty"]
+    assert check["status"] == status
+    assert check["met"] is (None if not known else sac <= 2)
+    assert result["raw_totals"]["max_known_sac"] == (sac if known else None)
+    assert weights.edge_weight(segment, "difficulty") == 100 * (sac if known else 6) + 22
+
+    unknown = {**segment, "difficulty_known": False}
+    fallback = run(context([unknown]), {"max_difficulty": 2})
+    assert fallback["recommendation_status"] == "unverified_route"
+    assert fallback["profile_evaluation"]["within_safety_limits"] is False
+    assert not fallback["profile_evaluation"]["safety_violations"]
+    assert fallback["profile_evaluation"]["selection_safety_violations"] == ["max_difficulty_exceeded"]
+    assert fallback["profile_evaluation"]["profile_match_score"] <= evaluation["profile_match_score"]
+    assert custom_hikeup_edge_weight(unknown) >= custom_hikeup_edge_weight(segment)
+
+
+def test_steep_descent_counts_toward_individual_time_limit():
+    result = run(context([edge("A", "T", 1, loss=300, slope=30)]),
+                 {"max_time_min": 20}, criterion="time")
+    assert result["raw_totals"]["route_weight"] == result["raw_totals"]["time_min"] == 22
+    assert result["profile_evaluation"]["constraint_checks"]["max_time_min"]["excess"] == 2

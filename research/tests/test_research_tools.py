@@ -1,3 +1,6 @@
+import json
+from collections import Counter
+
 import pytest
 from shapely import LineString
 
@@ -7,6 +10,7 @@ from compare_geometry import (
 from export_gpx import export_gpx, read_gpx
 from generate_maps import generate_maps
 from generate_reports import generate_reports, read_table
+import run_experiments
 from run_route_comparison import route_geometry, run_study
 from services.routing_context import build_routing_context
 from study import METADATA_FIELDS, SCENARIO_FIELDS, category, load_scenarios, read_json, sha256, write_csv
@@ -22,6 +26,99 @@ def test_scenario_configuration_and_category_boundaries(tmp_path):
     file = tmp_path / "scenarios.csv"
     write_csv(file, SCENARIO_FIELDS, [scenario(), scenario("disabled", enabled="0")])
     assert [s["enabled"] for s in load_scenarios(file)] == [True, False]
+
+
+@pytest.fixture
+def experiment_context(tmp_path, monkeypatch):
+    nodes = [{"id": key, "lat": 49, "lng": lon}
+             for key, lon in (("a", 19), ("h", 19.001), ("b", 19.002))]
+    points = [{**nodes[1], "id": "hut", "routing_node_id": "h", "type": "shelter"}]
+    edges = [
+        {"from": "a", "to": "b", "distance_km": 1, "difficulty": 2, "difficulty_known": False},
+        {"from": "a", "to": "h", "distance_km": 0.53, "difficulty": 1, "difficulty_known": True},
+        {"from": "h", "to": "b", "distance_km": 0.53, "difficulty": 1, "difficulty_known": True},
+    ]
+    ctx = build_routing_context(nodes, edges, points)
+    monkeypatch.setattr(run_experiments, "load_routing_context", lambda: ctx)
+    monkeypatch.setattr(run_experiments, "run_provenance", lambda output: (output / "run", {}))
+    write_csv(tmp_path / "scenarios.csv", SCENARIO_FIELDS,
+              [scenario(), scenario("unknown", end_node_id="missing")])
+    return ctx
+
+
+def test_personalization_matrix_and_paired_limits(tmp_path, monkeypatch, experiment_context):
+    original = run_experiments.weights.UNKNOWN_SAC_COST
+    seen = []
+    generate = run_experiments.generate
+
+    def observe(*args, **kwargs):
+        seen.append(run_experiments.weights.UNKNOWN_SAC_COST)
+        return generate(*args, **kwargs)
+
+    monkeypatch.setattr(run_experiments, "generate", observe)
+    run = run_experiments.run_personalization(
+        tmp_path, tmp_path / "personal", "sample", "beginner", {"max_distance_km": 0.9},
+    )
+    rows = read_table(run / "personalization.csv")
+    assert len(rows) == 96
+    assert Counter(seen) == {2: 18, 4: 18, 6: 18}
+    assert run_experiments.weights.UNKNOWN_SAC_COST == original
+    assert set(row["profile"] for row in rows) == {"beginner", "intermediate", "advanced", "individual"}
+    off, on = [row for row in rows if row["criterion"] == "distance"
+               and row["comparison"] == "q6__individual__shelter_0"]
+    checks = [json.loads(row["constraint_checks"]) for row in (off, on)]
+    assert all(check["max_distance_km"]["limit"] == 0.9 for check in checks)
+    assert checks[0]["max_distance_km"]["excess"] == pytest.approx(0.1)
+    assert off["sac_limit_status"] == "unverified"
+    assert on["fallback_used"] == "True"
+    assert (run / on["gpx_file"]).exists()
+    assert any(row["variant"] == "on" and row["prefer_shelters"] == "True"
+               and json.loads(row["visited_shelters"]) for row in rows)
+
+
+def test_performance_schedule_metrics_and_summary(tmp_path, monkeypatch, experiment_context):
+    search = run_experiments.search_route
+    seen = []
+
+    def observe(ctx, scenario, algorithm, criterion, options):
+        seen.append(ctx)
+        assert "baseline_route" not in options
+        return search(ctx, scenario, algorithm, criterion, options)
+
+    monkeypatch.setattr(run_experiments, "search_route", observe)
+    run = run_experiments.run_performance(tmp_path, tmp_path / "timing", None, "intermediate")
+    rows = read_table(run / "timings.csv")
+    assert len(rows) == 2 * 2 * 5 * 23
+    assert all(ctx is experiment_context for ctx in seen)
+    measured = [row for row in rows if row["phase"] == "measured" and row["scenario_id"] == "sample"]
+    assert set(Counter((row["criterion"], row["algorithm"], row["position"])
+                       for row in measured).values()) == {4}
+    orders = [run_experiments.balanced_order(i) for i in range(20)]
+    adjacent = Counter(pair for order in orders for pair in zip(order, order[1:]))
+    assert len(adjacent) == 20 and set(adjacent.values()) == {4}
+    assert all(float(row["cost_difference_percent"]) == pytest.approx(0) for row in measured
+               if row["algorithm"] in ("astar", "custom_off"))
+    assert all(row["baseline_reused"] == "False" for row in measured
+               if row["algorithm"].startswith("custom"))
+    assert all(int(row["queue_pushes"]) > 0 and int(row["route_selection_time_ns"]) > 0 for row in measured)
+    summary = read_table(run / "summary.csv")
+    assert len(summary) == 20
+    assert all(row["n"] == "20" for row in summary)
+    assert all(row["timed_n"] == "0" and not row["median_ns"] for row in summary
+               if row["status"] == "unknown_node")
+
+
+def test_timing_summary_excludes_warmup_and_uses_inclusive_quartiles():
+    group = dict.fromkeys(run_experiments.TIMING_GROUP, "sample")
+    rows = [{**group, "phase": "measured", "status": "ok", "route_selection_time_ns": time}
+            for time in (10, 20, 30, 40, 100)]
+    rows.append({**rows[0], "phase": "warmup", "route_selection_time_ns": 2000})
+    summary, = run_experiments.timing_summary(rows)
+    assert (summary["median_ns"], summary["mean_ns"], summary["min_ns"],
+            summary["max_ns"], summary["iqr_ns"]) == (30, 40, 10, 100, 20)
+    assert run_experiments.parse_limits(["max_distance_km=8.5", "max_time_min=240"]) == {
+        "max_distance_km": 8.5, "max_time_min": 240,
+    }
     assert [category(x) for x in (0, 5, 5.0001, 10, 10.1)] == [
         "short", "short", "medium", "medium", "long",
     ]
@@ -151,6 +248,9 @@ def test_full_pipeline_artifacts_and_failure_accounting(tmp_path, monkeypatch):
     assert len(data["commit"]) == 40
     assert data["settings"]["buffers_m"] == [25, 50, 100]
     assert data["settings"]["endpoint_tolerance_m"] == 50
+    assert data["settings"]["unknown_sac_cost"] == run_route_comparison.UNKNOWN_SAC_COST
+    assert data["settings"]["time_model_version"] == "naismith-langmuir-steep-descent-v1"
+    assert data["settings"]["steep_descent_degrees"] == 12
     assert data["settings"]["custom"]["baseline_route_supplied"] is False
     assert data["graph_sha256"] and data["source_sha256"] and data["dependencies"]
     assert data["executed_at"] and isinstance(data["git_dirty"], bool) and data["python"]
@@ -161,6 +261,10 @@ def test_full_pipeline_artifacts_and_failure_accounting(tmp_path, monkeypatch):
     assert len(list((run / "generated_routes").glob("*.json"))) == 24
     result = read_json(run / routes[0]["json_file"])
     assert result["path"] == ["a", "b"] and result["raw_totals"]["distance_km"] == 0.12
+    assert result["time_model_version"] == data["settings"]["time_model_version"]
+    assert result["max_known_sac"] is None
+    assert float(routes[0]["unknown_difficulty_percent"]) == 100
+    assert routes[0]["max_known_sac"] == ""
     assert float(routes[8]["visited_nodes"]) == 1
     assert read_gpx(run / routes[0]["gpx_file"]) == [[(49, 19, None), (49.001, 19, None)]]
     compare_run(run)

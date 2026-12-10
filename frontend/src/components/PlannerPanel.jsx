@@ -1,3 +1,4 @@
+import { ROUTE_CRITERION_LABELS } from "../utils/points";
 // główny panel planowania trasy
 import { getCharacteristicRoutePoints } from "../utils/points";
 import { SearchInput } from "./SearchInput";
@@ -70,10 +71,6 @@ export function PlannerPanel({
   return (
     <div className="planner-panel">
       {loadingGraph && <p>Ładowanie punktów mapy...</p>}
-      <p className="profile-field-help">
-        Planer pomija odcinki oznaczone jako sezonowe lub z warunkami dostępu,
-        niezależnie od daty. Dane OSM nie potwierdzają bieżącego otwarcia szlaków.
-      </p>
 
       <RoutePointInput
         label="A"
@@ -129,10 +126,9 @@ export function PlannerPanel({
       <label className="criterion-label">
         Kryterium trasy
         <select value={criterion} onChange={(event) => onCriterionChange(event.target.value)}>
-          <option value="time">Najszybsza trasa</option>
-          <option value="distance">Najkrótsza trasa</option>
-          <option value="elevation">Najmniejsze podejście</option>
-          <option value="difficulty">Najłatwiejsza trasa</option>
+          {Object.entries(ROUTE_CRITERION_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
         </select>
       </label>
 
@@ -141,7 +137,7 @@ export function PlannerPanel({
           <span>
             <input type="checkbox" checked={personalizationEnabled}
               onChange={(event) => onPersonalizationChange(event.target.checked)} />
-            Uwzględnij mój profil w Custom
+            Uwzględnij profil
           </span>
         </label>
       )}
@@ -189,10 +185,7 @@ export function PlannerPanel({
                 <p>Dystans: {Number(route.distance || 0).toFixed(1)} km</p>
                 <p>Czas: {Number(route.time || 0).toFixed(0)} min</p>
                 <p>Przewyższenie: {Number(route.elevation || 0).toFixed(0)} m</p>
-                <p>
-                  Trudność średnia: {Number(route.difficulty || 0).toFixed(2)}
-                  {route.totals?.difficulty_known === false && " (dane częściowo zastępcze)"}
-                </p>
+                <p>Maksymalny znany SAC: {route.totals?.max_known_sac ?? "brak danych"}</p>
 
                 {route.metrics?.execution_time_ms !== undefined && (
                   <p>
@@ -232,10 +225,10 @@ export function PlannerPanel({
                       <ul>
                         {Object.entries(route.profileEvaluation.constraint_checks).map(([key, check]) => (
                           <li key={key}>
-                            {LIMIT_NAMES[key]}: {check.met ? "spełniony" : "przekroczony"}.
-                            {" "}{limitNumber.format(check.actual)} {check.unit}
+                            {LIMIT_NAMES[key]}: {check.status === "unverified" ? "niezweryfikowany" : check.met ? "spełniony" : "przekroczony"}.
+                            {check.actual != null && ` ${limitNumber.format(check.actual)} ${check.unit}`}
                             {" / "}{limitNumber.format(check.limit)} {check.unit}
-                            {!check.met && ` (nadmiar ${limitNumber.format(check.excess)} ${check.unit})`}
+                            {check.met === false && ` (nadmiar ${limitNumber.format(check.excess)} ${check.unit})`}
                           </li>
                         ))}
                       </ul>

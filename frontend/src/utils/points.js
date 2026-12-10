@@ -129,3 +129,10 @@ export function getCharacteristicRoutePoints(routeNodes) {
 
   return uniquePoints;
 }
+
+export const ROUTE_CRITERION_LABELS = {
+  time: "Czas przejścia",
+  distance: "Dystans",
+  elevation: "Podejścia i dystans",
+  difficulty: "Trudność",
+};

@@ -354,8 +354,8 @@ def calculate_route_totals(
 
     total_distance = 0.0
     total_time = 0.0
-    weighted_difficulty = 0.0
-    maximum_difficulty = 0.0
+    weighted_difficulty = known_difficulty_km = 0.0
+    maximum_difficulty = None
     total_elevation_gain = 0.0
     total_elevation_loss = 0.0
     maximum_slope = 0.0
@@ -388,18 +388,17 @@ def calculate_route_totals(
             as_number(edge.get("difficulty"), 0),
         )
 
-        if not difficulty_is_known(edge):
+        if difficulty_is_known(edge):
+            known_difficulty_km += distance
+            weighted_difficulty += difficulty * distance
+            maximum_difficulty = max(maximum_difficulty or 0, difficulty)
+        else:
             unknown_difficulty_km += distance
             unknown_difficulty_edges += 1
         if edge.get("access_tags_known") is not True:
             unknown_access_km += distance
         total_distance += distance
         total_time += estimate_hiking_time_minutes(edge)
-        weighted_difficulty += difficulty * distance
-        maximum_difficulty = max(
-            maximum_difficulty,
-            difficulty,
-        )
         slope = get_slope_percent(edge)
         maximum_slope = max(maximum_slope, slope)
 
@@ -416,11 +415,7 @@ def calculate_route_totals(
             0,
         )
 
-    average_difficulty = (
-        weighted_difficulty / total_distance
-        if total_distance > 0
-        else 0.0
-    )
+    average_difficulty = weighted_difficulty / known_difficulty_km if known_difficulty_km > 0 else None
     average_slope = (
         slope_distance_sum / slope_distance
         if slope_distance > 0
@@ -439,6 +434,7 @@ def calculate_route_totals(
         "difficulty": average_difficulty,
         "average_difficulty": average_difficulty,
         "max_difficulty": maximum_difficulty,
+        "max_known_sac": maximum_difficulty,
         "elevation": total_elevation_gain,
         "elevation_gain": total_elevation_gain,
         "elevation_gain_m": total_elevation_gain,
@@ -448,7 +444,7 @@ def calculate_route_totals(
         "shelters_count": shelters_count,
         "difficulty_known": unknown_difficulty_edges == 0,
         "unknown_difficulty_edges": unknown_difficulty_edges,
-        "unknown_difficulty_distance_km": round(unknown_difficulty_km, 3),
+        "unknown_difficulty_distance_km": unknown_difficulty_km,
         "unknown_difficulty_percent": 100 * unknown_difficulty_km / total_distance if total_distance else 0,
         "unknown_access_distance_km": round(unknown_access_km, 3),
         "unknown_access_percent": round(100 * unknown_access_km / total_distance, 1) if total_distance else 0,
@@ -466,7 +462,7 @@ def round_route_totals(totals):
     )
     return {
         **totals,
-        **{key: round(totals[key], 2) for key in fields},
+        **{key: round(totals[key], 2) if totals[key] is not None else None for key in fields},
         "unknown_difficulty_percent": round(totals["unknown_difficulty_percent"], 1),
     }
 
@@ -523,8 +519,7 @@ def build_algorithm_result(
     route_warnings = list(warnings or [])
     if totals.get("unknown_difficulty_edges", 0):
         route_warnings.append(
-            f"Brak potwierdzonej trudności dla {totals['unknown_difficulty_percent']:g}% długości trasy. "
-            "Obliczenia używają wartości zastępczych; ocena profilu jest niepełna.")
+            f"Nieznana trudność na {totals['unknown_difficulty_percent']:g}% trasy.")
     if totals.get("unknown_access_distance_km", 0):
         route_warnings.append("Dane części trasy nie zawierają informacji o ograniczeniach dostępu. "
                               "Dostępność tych odcinków nie została potwierdzona.")

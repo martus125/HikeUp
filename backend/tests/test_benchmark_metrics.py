@@ -67,8 +67,8 @@ def test_astar_counts_real_reexpansion(monkeypatch):
 
 
 def test_custom_counts_failed_search_and_rejected_shelter_candidate():
-    ctx = graph([arc("A", "T", 1), arc("H", "T", 0.5),
-                 arc("A", "J", 0.6), arc("J", "T", 0.6)], shelters=("H", "J"))
+    ctx = graph([arc("A", "T", 1, difficulty_known=True), arc("H", "T", 0.5, difficulty_known=True),
+                 arc("A", "J", 0.6, difficulty_known=True), arc("J", "T", 0.6, difficulty_known=True)], shelters=("H", "J"))
     limits = apply_shelter_preference(get_limits("intermediate"), True)
     result = run(custom, ctx, "A", "T", user_limits=limits)
     metrics = result["metrics"]
@@ -83,7 +83,7 @@ def test_custom_counts_failed_search_and_rejected_shelter_candidate():
 
 
 def test_custom_counts_edges_rejected_by_local_filter():
-    ctx = graph([arc("A", "T", 1, difficulty=6)])
+    ctx = graph([arc("A", "T", 1, difficulty=6, difficulty_known=True)])
     result = run(custom, ctx, "A", "T", user_limits=get_limits("beginner"))
     stats = result["metrics"]
     assert stats["internal_searches_failed"] == 4

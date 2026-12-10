@@ -19,10 +19,14 @@ import bisect
 import json
 import math
 import os
+import sys
 from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BACKEND_DIR))
+from algorithms.weights import estimate_hiking_time_minutes
+
 MAP_FILE = BACKEND_DIR / "mapa" / "cala_mapa.json"
 
 # Oficjalna dokumentacja źródła: https://open-meteo.com/en/docs/elevation-api
@@ -81,14 +85,9 @@ def calculate_slope_percent(elevation_difference_m, distance_km):
     return round(abs(difference) / (distance * 1000.0) * 100.0, 2)
 
 
-def calculate_hiking_time_minutes(distance_km, elevation_gain_m):
-    """Szacuje czas: 5 km/h po płaskim i 600 m podejścia na godzinę."""
-    flat_time = distance_km / 5.0 * 60.0
-    ascent_time = elevation_gain_m / 600.0 * 60.0
-    estimated_time = flat_time + ascent_time
-    # W pliku zapisujemy dwie cyfry po przecinku. Dodatni czas mikro-krawędzi
-    # nie może po zaokrągleniu zmienić się w zero.
-    return max(0.01, round(estimated_time, 2))
+def calculate_hiking_time_minutes(edge):
+    """Zapis czasu w orientacji krawędzi z dokładnością pliku mapy."""
+    return max(0.01, round(estimate_hiking_time_minutes(edge), 2))
 
 
 def _initial_statistics(edges):
@@ -288,10 +287,7 @@ def _process_run(run, statistics):
         edge["elevation_gain_m"] = round(elevation_gain, 2)
         edge["elevation_loss_m"] = round(elevation_loss, 2)
         edge["slope_percent"] = rounded_slope
-        edge["time_min"] = calculate_hiking_time_minutes(
-            edge_distance_m / 1000.0,
-            elevation_gain,
-        )
+        edge["time_min"] = calculate_hiking_time_minutes(edge)
 
         statistics["corrected_zero_slope"] += rounded_slope == 0
         statistics["updated"] += 1

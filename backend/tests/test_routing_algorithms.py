@@ -39,6 +39,7 @@ def edge(start, end, distance, difficulty, gain, slope):
         "distance_km": distance,
         "time_min": distance / 5 * 60 + gain / 600 * 60,
         "difficulty": difficulty,
+        "difficulty_known": True,
         "elevation_change_m": gain,
         "elevation_gain_m": gain,
         "elevation_loss_m": 0,
@@ -73,22 +74,14 @@ CLASSIC_ALGORITHMS = (
 
 
 class ExperienceConfigTests(unittest.TestCase):
-    def test_expert_and_senior_keep_their_own_profiles(self):
-        self.assertEqual(get_limits("expert")["experience_level"], "expert")
-        self.assertEqual(get_limits("senior")["experience_level"], "senior")
+    def test_legacy_profiles_resolve_to_current_profiles(self):
+        self.assertEqual(get_limits("expert"), get_limits("advanced"))
+        self.assertEqual(get_limits("senior"), get_limits("beginner"))
 
     def test_missing_experience_defaults_to_intermediate(self):
         for level in ("", None):
             with self.subTest(level=level):
                 self.assertEqual(get_limits(level)["experience_level"], "intermediate")
-
-    def test_expert_profile_has_no_hard_route_limits(self):
-        limits = get_limits("expert")
-
-        self.assertEqual(limits["max_difficulty"], 6)
-        self.assertEqual(limits["absolute_max_slope_percent"], 100)
-        self.assertEqual(limits["max_elevation_gain_m"], 0)
-        self.assertEqual(limits["max_consecutive_steep"], 0)
 
     def test_route_preference_maps_to_algorithm_criterion(self):
         self.assertEqual(
@@ -261,9 +254,10 @@ class AlgorithmContractTests(unittest.TestCase):
     def test_classic_algorithms_have_empty_profile_fields(self):
         for algorithm in CLASSIC_ALGORITHMS:
             with self.subTest(algorithm=algorithm.__module__):
-                result = algorithm(NODES, EDGES, "A", "D", "distance")
+                legacy_edges = [{key: value for key, value in item.items() if key != "difficulty_known"}
+                                for item in EDGES]
+                result = algorithm(NODES, legacy_edges, "A", "D", "distance")
                 self.assertEqual(result["profile_evaluation"], {})
-                # Legacy fixtures have no provenance: all algorithms warn.
                 self.assertEqual(result["totals"]["unknown_difficulty_percent"], 100)
                 self.assertEqual(len(result["warnings"]), 2)
 
@@ -340,7 +334,7 @@ class CustomProfileTests(unittest.TestCase):
         )
 
     def test_all_required_profiles_work(self):
-        for level in ("beginner", "intermediate", "advanced", "expert", "senior"):
+        for level in ("beginner", "intermediate", "advanced"):
             with self.subTest(level=level):
                 result = calculate_custom(
                     NODES,
@@ -358,7 +352,7 @@ class CustomProfileTests(unittest.TestCase):
                 self.assertGreaterEqual(evaluation["profile_match_score"], 0)
                 self.assertLessEqual(evaluation["profile_match_score"], 100)
 
-    def test_expert_profile_recommends_even_the_hardest_connected_route(self):
+    def test_advanced_profile_still_enforces_route_limits(self):
         nodes = [
             {"id": "S", "lat": 49.0, "lng": 19.0, "elevation": 100},
             {"id": "T", "lat": 49.1, "lng": 19.1, "elevation": 3100},
@@ -371,12 +365,12 @@ class CustomProfileTests(unittest.TestCase):
             "S",
             "T",
             "difficulty",
-            get_limits("expert"),
+            get_limits("advanced"),
         )
 
         self.assertEqual(result["path"], ["S", "T"])
-        self.assertEqual(result["recommendation_status"], "recommended")
-        self.assertTrue(result["profile_evaluation"]["within_safety_limits"])
+        self.assertEqual(result["recommendation_status"], "difficult_route")
+        self.assertIn("elevation_gain_exceeded", result["profile_evaluation"]["safety_violations"])
 
     def test_beginner_and_advanced_choose_different_routes(self):
         beginner = calculate_custom(

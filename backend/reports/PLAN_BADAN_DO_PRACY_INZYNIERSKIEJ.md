@@ -1,6 +1,6 @@
 # Plan weryfikacji i oceny aplikacji HikeUp
 
-Data analizy: 3 listopada 2026 r. Dokument opisuje proponowane badania. Wynikami już wykonanymi są wyłącznie obserwacje wyraźnie wymienione w części 1. Nie zmieniano implementacji aplikacji.
+Plan uwzględnia trzy profile i model czasu z poprawką Langmuira. Obserwacje z pierwotnej analizy z 3 listopada 2026 r. mają charakter historyczny. Protokół poniżej opisuje przyszłe pomiary.
 
 ## 1. Co rzeczywiście wynika z obecnej implementacji
 
@@ -13,12 +13,13 @@ Przeanalizowano implementacje czterech algorytmów, wspólne funkcje kosztu i st
 - Wybór akceptowalnego wariantu Custom odbywa się według kosztu bazowego, po zastosowaniu reguł dopuszczalności i preferowanego objazdu. `custom_score` i `profile_match_score` nie są globalną funkcją celu finalnej selekcji.
 - Kryterium `elevation` ma koszt: podejście w metrach + 10 × dystans w km. Nie jest to ścisła minimalizacja samego podejścia, nawet jeśli komentarz nazywa dystans kosztem pomocniczym.
 - Kryterium `difficulty` minimalizuje złożoną sumę: 100 × trudność × dystans + podejście + modelowy czas + 10 × dystans. Nie jest to minimalizacja maksymalnej klasy trudności. Skala SAC ma charakter porządkowy; jej średnia liczbowa jest wskaźnikiem modelu, nie pomiarem fizycznej trudności.
-- Czas prezentowany w statystykach wszystkich tras jest liczony wspólnym modelem: 12 minut na kilometr + 0,1 minuty na metr podejścia. Profilowe tempo podejścia wpływa na koszt generowania wariantu Custom, ale nie zmienia tego wspólnego czasu prezentowanego w `totals`.
+- Czas prezentowany w statystykach wszystkich tras jest liczony wspólnym modelem: 12 minut na kilometr, 0,1 minuty na metr podejścia oraz D/30 minut dla D metrów zejścia na odcinku o nachyleniu ponad 12° (100 × tan(12°) procent). Profilowe tempo podejścia wpływa na koszt generowania wariantu Custom, ale nie zmienia tego wspólnego czasu prezentowanego w `totals`.
+- Znany SAC jest zachowany. Dla nieznanych wartości domyślne q=6 służy wyłącznie kosztom i selekcji kandydatów. Badanie II porównuje q=2, 4 i 6. Status limitu SAC może być spełniony, przekroczony albo niezweryfikowany.
 - Reguły dostępu uwzględniają kierunki i wykluczają odcinki sezonowe lub warunkowe niezależnie od daty. Aplikacja nie interpretuje kalendarza zamknięć i nie pobiera bieżących komunikatów.
 - Parametry profili są założeniami projektowymi. W kodzie nie ma dowodu ich walidacji na rzeczywistych użytkownikach. Badanie może potwierdzić zgodność z modelem profilu, a nie fizjologiczną przydatność trasy dla danej osoby.
 - `assessment_complete` sprawdza znajomość trudności i dostępu. Nie oznacza pełnej pewności wysokości, nachylenia, pogody ani bezpieczeństwa terenowego.
 
-### Wykonane sprawdzenia
+### Historyczne sprawdzenia przed zmianą modelu
 
 Uruchomiono z katalogu backendu:
 
@@ -97,11 +98,13 @@ Weryfikację danych rozszerzyć poza istniejący walidator: udział braków trud
 
 **Pytanie:** czy Custom wybiera trasę zgodną z zadanym modelem profilu, jaki kompromis uzyskuje oraz czy pomija dostępny wariant spełniający ograniczenia?
 
+Na rzeczywistym grafie runner zestawia Custom off/on dla profili początkującego, średniozaawansowanego, zaawansowanego i jednego wariantu indywidualnego. Używa kryteriów dystansu i czasu. Każdą grupę powtarza dla q=2, 4 i 6 oraz obu ustawień schronisk. Off i on mają tę samą ocenę ograniczeń, z osobnym statusem braków danych. Koszt preferencji schronisk mierzy się także względem odpowiadającego wariantu profilowego bez schronisk. Protokół uruchomienia jest w [research/README.md](../../research/README.md).
+
 ### A. Kontrolowane scenariusze decyzji
 
 Przygotować około 8–10 małych grafów. Uwzględnić: krótką trudną i dłuższą łagodną trasę; identyczne końce dla różnych profili; brak wariantu zgodnego; dopuszczalny i nadmierny objazd; przekroczenie sumy podejść mimo dopuszczalnych pojedynczych krawędzi; zbyt długi ciąg stromych odcinków; niepełne dane; schronisko w dopuszczalnym i nadmiernym dodatkowym wysiłku; schronisko blisko geometrii, ale poza ścieżką w grafie.
 
-Wartości graniczne sprawdzać poniżej progu, na progu i powyżej. Szczególnie ważne są zaokrąglenia: statystyki trasy są zaokrąglane przed częścią ocen. Niezależny rachunek na surowych danych powinien pokazać, czy wpływa to na decyzję.
+Wartości graniczne sprawdzać poniżej progu, na progu i powyżej. Szczególnie ważne są zaokrąglenia: sprawdzać limity na surowych parametrach trasy i oddzielić ich ocenę od zaokrąglonej prezentacji.
 
 Preferencję schronisk oceniać według odwiedzenia przypisanego węzła, a nie samego `shelters_count`, które zlicza obiekty w promieniu 350 m od trasy. Obecne ograniczenia dodatkowego wysiłku obejmują jednocześnie: dystans do 110% wariantu podstawowego, czas do 115% i nie więcej niż dodatkowe 20 min, podejście dodatkowe do 100 m, brak wzrostu maksymalnej trudności i nachylenia oraz pozostałe kontrole profilu. Dodatkowy dystans jest liczony względem standardowego wariantu Custom, a ogólny objazd względem najkrótszej trasy dystansowej.
 
@@ -142,9 +145,9 @@ Enumeracji nie uruchamiać na całej sieci Tatr. Liczba ścieżek może rosnąć
 1. Zamrozić wersję kodu, mapy i POI. Zapisać identyfikator wersji, sumy SHA-256 danych, środowisko Python, pakiety, system i sprzęt.
 2. Przed pomiarem końcowym ustalić 24 skierowane pary POI: po 8 krótkich, średnich i długich. Długość wyznaczyć z dystansowego wyniku referencyjnego, np. przedziały do 5 km, 5–10 km i powyżej 10 km, jeśli lokalny zbiór umożliwia ich wypełnienie. Nie dostosowywać przedziałów po obejrzeniu wyników Custom.
 3. Dobierać pary z listy dostępnych POI, ze stałym ziarnem losowania i zróżnicowaniem rejonów. Niedostępne połączenia odnotować; do próby wydajnościowej można dobierać kolejne według jawnej reguły. Osobną próbę nieosiągalnych celów zachować jako test funkcjonalny.
-4. Dla 24 par zbadać cztery kryteria. Trzy metody klasyczne dają 288 konfiguracji. Custom dla pięciu profili, początkowo bez schronisk, daje 480 konfiguracji. Łącznie 768 konfiguracji jakościowych.
-5. Preferencję schronisk włączyć w osobnym badaniu sparowanym, np. 8 par × 2 profile × tryb włączony/wyłączony, przy stałym kryterium. Dobór powinien obejmować różne możliwości dojścia do schroniska, a nie tylko sukcesy algorytmu.
-6. Przeprowadzić pilotaż czasu na kilku konfiguracjach. Do właściwych pomiarów wybrać z góry podzbiór 12 par, dwa kryteria (`distance`, `time`), trzy metody klasyczne i Custom dla beginner oraz advanced. To 120 konfiguracji czasowych. Wykonać 3 przebiegi rozgrzewające i 20 pomiarów każdej konfiguracji; kolejność zmieniać według ustalonego ziarna. Jeżeli pilotaż wymusi zmniejszenie liczby powtórzeń, ustalić ją przed pomiarem końcowym i jawnie podać.
+4. Dla badania III wybrać z góry podzbiór 12 par. Porównać Dijkstrę, A*, Greedy, Custom off i Custom z jednym zadeklarowanym profilem dla kryteriów dystansu i czasu. Daje to 120 konfiguracji czasowych.
+5. Wykonać trzy rozgrzewki i 20 pomiarów każdej konfiguracji. W pomiarach stosować rotacje pięciu metod z odwracaniem kierunku kolejności po każdym bloku pięciu rund. Każda metoda pojawi się po cztery razy na każdej pozycji. Warianty preferencji schronisk i polityk q analizować w badaniu II.
+6. Pomiar główny to `route_selection_time_ns`. Zapisać również liczniki, surowy koszt i lukę względem Dijkstry z tej samej rundy. Przy zerowym optimum raportować wyłącznie lukę bezwzględną.
 
 Te liczby są projektem badania, nie przeprowadzonym eksperymentem. Powtórzenia czasu dla tej samej trasy nie są nowymi niezależnymi przypadkami jakościowymi.
 
@@ -153,7 +156,7 @@ Te liczby są projektem badania, nie przeprowadzonym eksperymentem. Powtórzenia
 - Wszystkie funkcje otrzymują ten sam przygotowany `routing_context`, te same POI i kryterium.
 - Koszt Dijkstry zweryfikować dodatkowo niezależną implementacją na reprezentatywnych przypadkach. Dla A* porównywać koszt, nie wymagać identycznej ścieżki przy remisach.
 - Custom w endpointcie korzysta z wcześniej wyliczonej trasy Dijkstry. Jego wewnętrzny czas nie obejmuje wtedy jej obliczenia. Główne porównanie metod prowadzić w wariancie samodzielnym, bez przekazania `baseline_route`, albo doliczyć koszt bazowy z osobnym opisem. Czas przyrostowy po udostępnieniu Dijkstry raportować oddzielnie.
-- Mierzyć zewnętrznym zegarem całą funkcję wyznaczania wyniku. Wewnętrzne `execution_time_ms` obejmuje również część obliczania statystyk i obsługi kandydatów, a nie samo zdejmowanie węzłów z kolejki.
+- Używać `route_selection_time_ns` jako miary głównej. Obejmuje selekcję kandydatów dla Custom. `execution_time_ms` zapisywać pomocniczo. Z operacji kolejki dostępne są `queue_pushes` i licznik przetwarzanych pobrań, bez łącznej liczby wszystkich operacji kopca.
 - Zimny start procesu i przygotowanie grafu zbadać oddzielnie, np. 5 nowych procesów. Czasy API obejmujące wszystkie cztery algorytmy, formatowanie i ewentualne alternatywne cele nie są czasem pojedynczego algorytmu.
 - `visited_nodes` oznacza licznik przetwarzania według kodu, niekoniecznie liczbę unikatowych węzłów. W Custom liczniki sumują wiele wyszukiwań, zatem mogą przekroczyć liczbę węzłów grafu.
 - Wykonywać pomiary na tym samym komputerze, bez równoległych pomiarów i pobierania danych. Nie wyciągać wniosków o skalowalności na podstawie samych różnych długości tras w jednym grafie.
@@ -164,7 +167,7 @@ Dla klasycznych metod: względna różnica kosztu wobec Dijkstry, odsetek osiąg
 
 Dla Custom: fizyczne/statystyczne parametry trasy i reguły profilu porównywane z Dijkstrą, liczba naruszeń, odsetek zmian ścieżki, udział rekomendacji kompletnych i niekompletnych. Na dużym grafie bez dokładnego wzorca nie nazywać różnicy kosztu „błędem względem optimum profilowego”.
 
-Dla czasu: mediana i rozstęp międzykwartylowy powtórzeń każdej konfiguracji, następnie sparowane zestawienie między metodami na tych samych trasach. P95 raportować ewentualnie dla większego zbioru czasów żądań, z jawną liczebnością; z 20 powtórzeń pojedynczej konfiguracji jest mało stabilny. Nie łączyć kosztów minutowych, kilometrowych i punktowych we wspólną średnią.
+Dla czasu: mediana, średnia, minimum, maksimum i rozstęp międzykwartylowy powtórzeń każdej konfiguracji, następnie sparowane zestawienie między metodami na tych samych trasach. P95 raportować ewentualnie dla większego zbioru czasów żądań, z jawną liczebnością; z 20 powtórzeń pojedynczej konfiguracji jest mało stabilny. Nie łączyć kosztów minutowych, kilometrowych i punktowych we wspólną średnią.
 
 Braki danych analizować dwutorowo: główna ocena zgodności profilu dla tras z kompletnymi informacjami oraz osobna tabela wyników z brakami. Pokazać liczebność obu grup; nie usuwać po cichu niepełnych przypadków. Kompletność danych o trudności i dostępie nadal nie rozwiązuje niepewności DEM.
 
@@ -208,7 +211,7 @@ Brak porównywalnego przebiegu również jest wynikiem. Serwis zewnętrzny nie s
 Przed badaniami końcowymi przygotować:
 
 - `scenarios.csv`: ID, źródło doboru, start/koniec POI, węzły routingu, profil, kryterium, preferencja schronisk, grupa długości.
-- `results.jsonl`: ID scenariusza, wersja danych i kodu, algorytm, ścieżka, koszt, statystyki, braki danych, ocena profilu, status i metryki.
+- Badanie II zapisuje `personalization.csv` oraz JSON i GPX ścieżek. Badanie III zapisuje `timings.csv` ze skrótami ścieżek i `summary.csv` ze statystykami czasu. Oba zapisują `manifest.json`.
 - `timings.csv`: scenariusz, metoda, wariant pomiaru, numer powtórzenia, czas, stan rozgrzania; powtórzenia rozgrzewające oznaczone i wyłączone z agregacji.
 - `acceptance.csv`: wymaganie, kroki, oczekiwany i rzeczywisty wynik, zaliczenie, odnośnik do dowodu.
 - Opis środowiska, sumy kontrolne mapy/POI i kopię konfiguracji profili.
@@ -216,7 +219,7 @@ Przed badaniami końcowymi przygotować:
 
 Oczekiwane reguły i sposób doboru próby zapisać przed eksperymentem. Przykłady użyte do strojenia parametrów oddzielić od próby końcowej. Po zmianie parametrów profilu lub danych oznaczyć nową wersję i ponowić zależne pomiary. Nie wybierać jedynie przykładów, w których Custom zmienia trasę na korzystniejszą.
 
-Obecnie istnieją testy i walidator, ale katalog `benchmarks` nie zawiera źródłowego runnera benchmarków. Do realizacji planu trzeba jeszcze przygotować: uruchamiacz eksperymentów i zapis wyników, mały niezależny ewaluator/wzorzec, zamrożoną listę scenariuszy oraz arkusz akceptacyjny. To nie wymaga tworzenia nowej aplikacji, ale jest rzeczywistą pracą do wykonania.
+Runner badań II i III jest w `research/scripts/run_experiments.py`. Przed wykonaniem końcowych badań trzeba zamrozić listę scenariuszy, zdefiniować niezależny wzorzec dla wybranych małych grafów oraz przygotować arkusz akceptacyjny do badania IV.
 
 ## 9. Proponowane sformułowanie do APD
 

@@ -2,6 +2,12 @@
 
 Wszystkie komendy uruchamiaj w PowerShell z katalogu głównego repozytorium. Zostaw scenariusz demonstracyjny na czas sprawdzenia instalacji.
 
+## Wersja modelu
+
+Historyczne przebiegi bez `settings.time_model_version` w manifeście powstały z poprzednią funkcją czasu (dystans i podejścia) i poprzednią polityką SAC. Zachowujemy je jako wyniki poprzedniego modelu. Nowe manifesty, CSV i JSON tras zapisują wersję czasu, próg stromego zejścia i parametr kosztu nieznanego SAC. CSV zawiera także maksymalny znany SAC oraz długość i procent trasy bez potwierdzonej trudności. Puste maksimum oznacza brak znanych wartości.
+
+Domyślny parametr to `q=6`. W przyszłym badaniu wrażliwości ustaw `$env:HIKEUP_UNKNOWN_SAC_COST` na `2`, `4` lub `6` przed uruchomieniem nowego procesu. Zachowaj osobny manifest każdego przebiegu.
+
 ## 1. Przygotuj środowisko i wybierz punkty
 
 ```powershell

@@ -1,12 +1,22 @@
 """Funkcje kosztu używane podczas wyznaczania tras."""
 
 import math
+import os
+
+from algorithms.access import difficulty_is_known
 
 DEFAULT_FLAT_SPEED_KMH = 5.0
 DEFAULT_ASCENT_RATE_M_PER_HOUR = 600.0
 MAX_TRAIL_DIFFICULTY = 6.0
 MAX_REASONABLE_SLOPE_PERCENT = 100.0
 MIN_EDGE_DISTANCE_KM = 1e-9
+TIME_MODEL_VERSION = "naismith-langmuir-steep-descent-v1"
+STEEP_DESCENT_DEGREES = 12
+STEEP_DESCENT_PERCENT = 100 * math.tan(math.radians(STEEP_DESCENT_DEGREES))
+UNKNOWN_SAC_COST = int(os.getenv("HIKEUP_UNKNOWN_SAC_COST", "6"))
+if UNKNOWN_SAC_COST not in (2, 4, 6):
+    raise ValueError("HIKEUP_UNKNOWN_SAC_COST musi mieć wartość 2, 4 lub 6.")
+
 VALID_CRITERIA = frozenset({"time", "distance", "elevation", "difficulty"})
 
 
@@ -84,41 +94,19 @@ def get_slope_percent(edge, default=0.0):
     return default if calculated is None else calculated
 
 
-def estimate_hiking_time_minutes(
-    edge,
-    ascent_rate_m_per_hour=DEFAULT_ASCENT_RATE_M_PER_HOUR,
-    descent_effort_factor=0.0,
-):
-    """
-    Szacuje czas przejścia regułą zbliżoną do Naismitha.
+def difficulty_for_cost(edge):
+    if difficulty_is_known(edge):
+        return clamp(as_number(edge.get("difficulty"), 1), 1.0, MAX_TRAIL_DIFFICULTY)
+    return UNKNOWN_SAC_COST
 
-    Czas składa się z marszu po płaskim oraz wysiłku związanego z podejściem.
-    Dla algorytmu spersonalizowanego można też doliczyć część wysiłku zejścia.
-    """
-    distance = max(0.0, as_number(edge.get("distance_km"), 0))
-    elevation_gain = max(
-        0.0,
-        as_number(edge.get("elevation_gain_m"), 0),
-    )
-    elevation_loss = max(
-        0.0,
-        as_number(edge.get("elevation_loss_m"), 0),
-    )
-    ascent_rate = max(
-        1.0,
-        as_number(
-            ascent_rate_m_per_hour,
-            DEFAULT_ASCENT_RATE_M_PER_HOUR,
-        ),
-    )
 
-    flat_time = distance / DEFAULT_FLAT_SPEED_KMH * 60
-    elevation_effort = (
-        elevation_gain
-        + elevation_loss * max(0.0, descent_effort_factor)
-    ) / ascent_rate * 60
-
-    return flat_time + elevation_effort
+def estimate_hiking_time_minutes(edge):
+    """Czas skierowanego ?uku z dodatni? poprawk? Langmuira."""
+    distance = max(0.0, as_number(edge.get("distance_km")))
+    gain = max(0.0, as_number(edge.get("elevation_gain_m")))
+    loss = max(0.0, as_number(edge.get("elevation_loss_m")))
+    descent_time = loss / 30 if loss and get_slope_percent(edge) > STEEP_DESCENT_PERCENT else 0.0
+    return distance * (60 / DEFAULT_FLAT_SPEED_KMH) + gain * (60 / DEFAULT_ASCENT_RATE_M_PER_HOUR) + descent_time
 
 
 def edge_weight(edge, criterion="time"):
@@ -134,11 +122,7 @@ def edge_weight(edge, criterion="time"):
         0.0,
         as_number(edge.get("elevation_gain_m"), 0),
     )
-    difficulty = clamp(
-        as_number(edge.get("difficulty"), 1),
-        1.0,
-        MAX_TRAIL_DIFFICULTY,
-    )
+    difficulty = difficulty_for_cost(edge)
 
     if criterion == "time":
         return time
@@ -180,11 +164,7 @@ def custom_hikeup_edge_weight(
     validate_criterion(criterion)
 
     distance = max(0.0, as_number(edge.get("distance_km"), 0))
-    difficulty = clamp(
-        as_number(edge.get("difficulty"), 1),
-        1.0,
-        MAX_TRAIL_DIFFICULTY,
-    )
+    difficulty = difficulty_for_cost(edge)
     raw_slope = get_slope_percent(edge)
 
     max_slope = max(
@@ -217,13 +197,10 @@ def custom_hikeup_edge_weight(
     )
 
     slope = min(raw_slope, reasonable_slope)
-    estimated_time = estimate_hiking_time_minutes(
-        edge,
-        ascent_rate_m_per_hour=ascent_rate,
-        descent_effort_factor=0.3,
-    )
+    gain = max(0.0, as_number(edge.get("elevation_gain_m")))
+    loss = max(0.0, as_number(edge.get("elevation_loss_m")))
     flat_time = distance / DEFAULT_FLAT_SPEED_KMH * 60
-    elevation_effort = max(0.0, estimated_time - flat_time)
+    elevation_effort = (gain + 0.3 * loss) / ascent_rate * 60
 
     slope_excess = clamp(
         (slope - max_slope) / max_slope,

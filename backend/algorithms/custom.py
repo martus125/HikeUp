@@ -2,6 +2,8 @@ import heapq
 import math
 from time import perf_counter_ns
 
+from algorithms.access import difficulty_is_known
+from algorithms import weights
 from algorithms.common import (
     SHELTER_TYPES, SearchMetrics, build_algorithm_result, build_edge_map,
     build_graph, calculate_route_totals,
@@ -66,7 +68,7 @@ def _build_profile_edge_filter(limits):
     def allowed(edge):
         difficulty = max(1.0, as_number(edge.get("difficulty"), 1))
         slope = min(get_slope_percent(edge), reasonable_slope)
-        return difficulty <= difficulty_limit and slope <= slope_limit
+        return (not difficulty_is_known(edge) or difficulty <= difficulty_limit) and slope <= slope_limit
 
     return allowed
 
@@ -84,6 +86,11 @@ FALLBACK_MESSAGE = (
 
 def _exceeds(value, limit):
     return value > limit and not math.isclose(value, limit, rel_tol=1e-12)
+
+
+def route_difficulty_for_selection(totals):
+    known = totals["max_known_sac"] or 0
+    return max(known, weights.UNKNOWN_SAC_COST) if totals["unknown_difficulty_edges"] else known
 
 
 def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=None):
@@ -120,7 +127,10 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
 
     effective_slope = min(totals["max_slope_percent"], reasonable_slope)
     elevation_exceeded = max_gain > 0 and _exceeds(totals["elevation_gain_m"], max_gain)
-    difficulty_exceeded = _exceeds(totals["max_difficulty"], max_difficulty)
+    known_sac = totals["max_known_sac"]
+    selection_sac = route_difficulty_for_selection(totals)
+    difficulty_exceeded = known_sac is not None and _exceeds(known_sac, max_difficulty)
+    difficulty_unverified = not difficulty_exceeded and totals["unknown_difficulty_edges"] > 0
     slope_exceeded = effective_slope > max_slope
     absolute_slope_exceeded = _exceeds(effective_slope, absolute_slope)
     steep_exceeded = max_steep > 0 and _exceeds(longest_steep, max_steep)
@@ -133,7 +143,7 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
         ("absolute_max_slope_exceeded", absolute_slope_exceeded,
          "Trasa przekracza bezwzględną granicę nachylenia profilu.", True),
         ("max_difficulty_exceeded", difficulty_exceeded,
-         f"Trasa zawiera odcinek o trudności {totals['max_difficulty']:g}, "
+         f"Trasa zawiera odcinek o trudności {known_sac}, "
          f"a limit profilu wynosi {max_difficulty:g}.", True),
         ("elevation_gain_exceeded", elevation_exceeded,
          f"Przewyższenie przekracza limit profilu o {round(totals['elevation_gain_m'] - max_gain)} m.", True),
@@ -153,7 +163,7 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
                 safety_violations.append(name)
     checks_by_limit = {
         "absolute_max_slope_percent": (effective_slope, absolute_slope, "%", "absolute_max_slope_exceeded"),
-        "max_difficulty": (totals["max_difficulty"], max_difficulty, "SAC", "max_difficulty_exceeded"),
+        "max_difficulty": (known_sac, max_difficulty, "SAC", "max_difficulty_exceeded"),
     }
     if max_gain > 0:
         checks_by_limit["max_elevation_gain_m"] = (
@@ -184,6 +194,17 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
               "met": code not in violations, "individual": key in custom_keys}
         for key, (actual, limit, unit, code) in checks_by_limit.items()
     }
+    difficulty_check = constraint_checks["max_difficulty"]
+    difficulty_check["status"] = (
+        "exceeded" if difficulty_exceeded else "unverified" if difficulty_unverified else "met"
+    )
+    if difficulty_unverified:
+        difficulty_check.update(met=None, excess=None)
+
+    selection_safety_violations = list(safety_violations)
+    if not difficulty_exceeded and _exceeds(selection_sac, max_difficulty):
+        selection_safety_violations.append("max_difficulty_exceeded")
+
     if invalid_slopes:
         warnings.append("Na trasie wykryto niewiarygodne dane nachylenia; "
                         "ich wpływ na wybór trasy został ograniczony.")
@@ -191,7 +212,7 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
     score = 0.0
     components = [
         (effective_slope, max_slope, PROFILE_MATCH_WEIGHTS["slope"]),
-        (as_number(totals.get("max_difficulty"), 0), max_difficulty, PROFILE_MATCH_WEIGHTS["difficulty"]),
+        (selection_sac, max_difficulty, PROFILE_MATCH_WEIGHTS["difficulty"]),
         (as_number(totals.get("elevation_gain_m"), 0), max_gain, PROFILE_MATCH_WEIGHTS["elevation"]),
         (detour_ratio if detour_ratio is not None else 0, max_detour, PROFILE_MATCH_WEIGHTS["detour"]),
     ]
@@ -223,9 +244,11 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
         "detour_ratio": round(detour_ratio, 3) if detour_ratio is not None else None,
         "limits": limits, "route": route, "violations": violations,
         "constraint_checks": constraint_checks,
-        "safety_violations": safety_violations, "warnings": warnings,
+        "safety_violations": safety_violations,
+        "selection_safety_violations": selection_safety_violations, "warnings": warnings,
         "profile_match_score": round(max(0.0, min(100.0, score)), 1),
-        "within_limits": not violations, "within_safety_limits": not safety_violations,
+        "within_limits": not violations and not difficulty_unverified,
+        "within_safety_limits": not safety_violations and not difficulty_unverified,
         "assessment_complete": totals.get("difficulty_known", False)
             and totals.get("unknown_access_distance_km", 0) == 0,
         "reasonable_detour": not detour_unreasonable,
@@ -249,9 +272,9 @@ def map_shelters(nodes, points, node_ids=None):
     return list(shelters.values())
 
 
-def individual_limits_met(evaluation):
-    return all(check["met"] for check in evaluation["constraint_checks"].values()
-               if check["individual"])
+def individual_limits_allow_candidate(evaluation):
+    return not any(check["code"] in evaluation["selection_safety_violations"]
+                   for check in evaluation["constraint_checks"].values() if check["individual"])
 
 
 def visited_shelters(path, shelters):
@@ -414,7 +437,7 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         seen[key] = candidate
         candidates.append(candidate)
 
-    acceptable = [c for c in candidates if c["evaluation"]["within_safety_limits"]
+    acceptable = [c for c in candidates if not c["evaluation"]["selection_safety_violations"]
                   and c["evaluation"]["reasonable_detour"]]
     preferred = [c for c in acceptable if not c["evaluation"]["detour_preference_exceeded"]]
     pool = preferred or acceptable
@@ -425,7 +448,8 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
     shelter_ids = {shelter["routing_node_id"] for shelter in shelters
                    if shelter["routing_node_id"] in graph}
     if pool:
-        selected = min(pool, key=lambda c: (c["route_weight"], c["totals"]["distance_km"]))
+        selected = min(pool, key=lambda c: (c["route_weight"], c["totals"]["distance_km"],
+                                            c["totals"]["unknown_difficulty_distance_km"]))
         status = "recommended"
         message = ("Znaleziono trasę przez schronisko, zgodną z limitami profilu."
                    if prefer_shelters and shelter_ids.intersection(selected["path"])
@@ -434,9 +458,10 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
     else:
         reasonable = [c for c in candidates if c["evaluation"]["reasonable_detour"]]
         selected = min(reasonable or candidates, key=lambda c: (
-            len(c["evaluation"]["safety_violations"]), -c["evaluation"]["profile_match_score"],
-            c["totals"]["max_difficulty"], c["totals"]["max_slope_percent"],
+            len(c["evaluation"]["selection_safety_violations"]), -c["evaluation"]["profile_match_score"],
+            route_difficulty_for_selection(c["totals"]), c["totals"]["max_slope_percent"],
             c["totals"]["elevation_gain_m"], c["route_weight"],
+            c["totals"]["unknown_difficulty_distance_km"],
         ))
         status = "difficult_route"
         message = FALLBACK_MESSAGE
@@ -447,7 +472,7 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         reference = standard["totals"]
         # Przy trudnej trasie zachowujemy trudność i nachylenie wariantu podstawowego.
         shelter_edge_filter = edge_filter if pool else _build_profile_edge_filter({
-            **limits, "max_difficulty": reference["max_difficulty"],
+            **limits, "max_difficulty": route_difficulty_for_selection(reference),
             "max_slope_percent": reference["max_slope_percent"] + 0.01,
             "absolute_max_slope_percent": reference["max_slope_percent"] + 0.01,
         })
@@ -455,7 +480,7 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         shelter_reason = "no_shelter_variant_within_limits"
         for shelter_id in sorted(shelter_ids):
             if shelter_id in standard["path"]:
-                if individual_limits_met(standard["evaluation"]):
+                if individual_limits_allow_candidate(standard["evaluation"]):
                     shelter_options.append(standard)
                 continue
             stats["shelter_attempts"] += 1
@@ -470,9 +495,9 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
             detour = totals["distance_km"] / baseline_distance if baseline_distance else None
             assessment = evaluate_route_profile(path, totals, edge_lookup, limits, detour)
             checks = {
-                "individual_limits": individual_limits_met(assessment),
-                "profile_limits": (assessment["within_safety_limits"] if pool else
-                    set(assessment["safety_violations"]).issubset(standard["evaluation"]["safety_violations"])),
+                "individual_limits": individual_limits_allow_candidate(assessment),
+                "profile_limits": (not assessment["selection_safety_violations"] if pool else
+                    set(assessment["selection_safety_violations"]).issubset(standard["evaluation"]["selection_safety_violations"])),
                 "detour_limit": assessment["reasonable_detour"],
                 "slope_limit": totals["max_slope_percent"] <= reference["max_slope_percent"] + 1e-9,
                 "consecutive_steep_limit": (limits.get("max_consecutive_steep", 0) <= 0
@@ -483,7 +508,7 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
                 "time_ratio_limit": totals["time_min"] <= reference["time_min"] * limits["shelter_preference_max_time_ratio"] + 1e-9,
                 "extra_time_limit": totals["time_min"] <= reference["time_min"] + limits["shelter_preference_max_extra_time_min"] + 1e-9,
                 "extra_ascent_limit": totals["elevation_gain_m"] <= reference["elevation_gain_m"] + limits["shelter_preference_max_extra_gain_m"] + 1e-9,
-                "difficulty_limit": totals["max_difficulty"] <= reference["max_difficulty"],
+                "difficulty_limit": route_difficulty_for_selection(totals) <= route_difficulty_for_selection(reference),
             }
             candidate = {
                 "shelter_node_id": shelter_id,
@@ -497,7 +522,8 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
             # Zapis powodów odrzucenia umożliwia sprawdzenie decyzji w odpowiedzi API.
             candidate["shelter_rejection_reasons"] = [k for k, passed in checks.items() if not passed]
         if shelter_options:
-            selected = min(shelter_options, key=lambda c: (c["route_weight"], c["totals"]["distance_km"]))
+            selected = min(shelter_options, key=lambda c: (c["route_weight"], c["totals"]["distance_km"],
+                                            c["totals"]["unknown_difficulty_distance_km"]))
             rerouted = selected["path"] != standard["path"]
             shelter_reason = "shelter_node_visited_within_limits"
             if status == "difficult_route":
@@ -513,18 +539,24 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         candidates_unique=len({tuple(candidate["path"]) for candidate in candidates}),
         candidates_eligible=len({
             tuple(candidate["path"]) for candidate in candidates
-            if candidate["evaluation"]["within_safety_limits"]
+            if not candidate["evaluation"]["selection_safety_violations"]
             and candidate["evaluation"]["reasonable_detour"]
             and not candidate.get("shelter_rejection_reasons")
         }),
         selected_candidate_sources=selected["sources"],
     )
 
+    if (selected["evaluation"]["constraint_checks"]["max_difficulty"]["status"] == "unverified"
+            and not selected["evaluation"]["safety_violations"]
+            and selected["evaluation"]["reasonable_detour"]):
+        status = "unverified_route"
+        message = "Limit trudności niezweryfikowany."
+
     evaluation = {
         **selected["evaluation"], "recommendation_status": status, "message": message,
         "selection_reason": reason, "shelter_preference_enabled": prefer_shelters,
         "shelter_preference_matched": (prefer_shelters and bool(shelter_ids.intersection(selected["path"]))
-                                       and individual_limits_met(selected["evaluation"])),
+                                       and individual_limits_allow_candidate(selected["evaluation"])),
         "visited_shelters": visited_shelters(selected["path"], shelters),
         "shelters_visited_count": len(shelter_ids.intersection(selected["path"])),
         "shelter_preference_reason": shelter_reason,
@@ -533,7 +565,7 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
             for c in candidates if c.get("shelter_rejection_reasons")
         ],
         "shelter_preference_rerouted": rerouted, "candidate_count": len(candidates),
-        "acceptable_candidate_count": sum(c["evaluation"]["within_safety_limits"]
+        "acceptable_candidate_count": sum(not c["evaluation"]["selection_safety_violations"]
                                           and c["evaluation"]["reasonable_detour"] for c in candidates),
         "selected_candidate_sources": selected["sources"],
         "warnings": list(selected["evaluation"]["warnings"]),

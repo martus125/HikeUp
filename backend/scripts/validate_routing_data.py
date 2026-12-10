@@ -4,16 +4,19 @@ import argparse
 import heapq
 import json
 import math
+import sys
 from collections import Counter
 from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BACKEND_DIR))
+from algorithms.weights import estimate_hiking_time_minutes
+
 DEFAULT_MAP_FILE = BACKEND_DIR / "mapa" / "cala_mapa.json"
 DEFAULT_POI_FILE = BACKEND_DIR / "mapa" / "graph_nodes.json"
 EXPECTED_EDGE_FIELDS = (
     "distance_km",
-    "time_min",
     "elevation_gain_m",
     "elevation_loss_m",
     "difficulty",
@@ -80,7 +83,6 @@ def analyze_data(map_data, poi_data=None):
         "missing_node_reference": 0,
         "missing_distance": 0,
         "distance_le_zero": 0,
-        "missing_time": 0,
         "time_le_zero": 0,
         "missing_elevation_gain": 0,
         "missing_elevation_loss": 0,
@@ -157,12 +159,12 @@ def analyze_data(map_data, poi_data=None):
                 _increment_missing_edge_field(edge_report, field)
 
         distance = values["distance_km"]
-        route_time = values["time_min"]
+        route_time = estimate_hiking_time_minutes(edge)
         slope = values["slope_percent"]
 
         if distance is not None and distance <= 0:
             edge_report["distance_le_zero"] += 1
-        if route_time is not None and route_time <= 0:
+        if route_time <= 0:
             edge_report["time_le_zero"] += 1
 
         if slope is not None:
@@ -259,7 +261,6 @@ def analyze_data(map_data, poi_data=None):
 def _increment_missing_edge_field(report, field):
     key_by_field = {
         "distance_km": "missing_distance",
-        "time_min": "missing_time",
         "elevation_gain_m": "missing_elevation_gain",
         "elevation_loss_m": "missing_elevation_loss",
         "difficulty": "missing_difficulty",
@@ -295,7 +296,6 @@ def _benchmark_blockers(nodes, edges, general, metadata):
         (edges["missing_node_reference"], "krawędzie do nieistniejących węzłów"),
         (edges["missing_distance"], "krawędzie bez dystansu"),
         (edges["distance_le_zero"], "krawędzie z dystansem <= 0"),
-        (edges["missing_time"], "krawędzie bez czasu"),
         (edges["time_le_zero"], "krawędzie z czasem <= 0"),
         (edges["missing_elevation_gain"], "krawędzie bez elevation gain"),
         (edges["missing_elevation_loss"], "krawędzie bez elevation loss"),
@@ -348,8 +348,7 @@ def print_report(report, map_file, poi_file):
     print(f"  total: {edges['total']}")
     print(f"  missing distance: {edges['missing_distance']}")
     print(f"  distance <= 0: {edges['distance_le_zero']}")
-    print(f"  missing time: {edges['missing_time']}")
-    print(f"  time <= 0: {edges['time_le_zero']}")
+    print(f"  computed time <= 0: {edges['time_le_zero']}")
     print(f"  missing elevation gain: {edges['missing_elevation_gain']}")
     print(f"  missing elevation loss: {edges['missing_elevation_loss']}")
     print(f"  missing difficulty: {edges['missing_difficulty']}")

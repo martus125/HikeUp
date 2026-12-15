@@ -538,16 +538,6 @@ def build_algorithm_result(
         "warnings": list(dict.fromkeys(route_warnings)),
         "criterion": criterion,
         "route_weight": round(route_weight, 3),
-
-        # Pola kompatybilności pozostają dostępne dla endpointu i frontendu.
-        "distance": totals["distance_km"],
-        "time": totals["time_min"],
-        "difficulty": totals["difficulty"],
-        "elevation": totals["elevation_gain_m"],
-        "total_distance_km": totals["distance_km"],
-        "total_time_min": totals["time_min"],
-        "total_elevation_gain": totals["elevation_gain_m"],
-        "total_elevation_gain_m": totals["elevation_gain_m"],
     }
 
     if raw_totals is not None:

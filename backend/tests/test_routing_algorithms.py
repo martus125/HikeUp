@@ -630,7 +630,7 @@ class RouteEndpointTests(unittest.TestCase):
                 self.assertEqual((path[0], path[-1]), ("A", "A"))
                 self.assertLess(path.index("C"), path.index("D"))
                 self.assertTrue(all(left != right for left, right in zip(path, path[1:])))
-                self.assertGreater(route["distance"], 0)
+                self.assertGreater(route["totals"]["distance_km"], 0)
 
     def test_route_endpoint_returns_all_algorithms_and_compatible_fields(self):
         with patch(
@@ -674,8 +674,8 @@ class RouteEndpointTests(unittest.TestCase):
                 self.assertIn("positions", route)
                 self.assertIn("totals", route)
                 self.assertIn("metrics", route)
-                self.assertIn("distance", route)
-                self.assertIn("total_distance_km", route)
+                self.assertIn("route_weight", route)
+                self.assertIn("distance_km", route["totals"])
 
         custom = next(
             route

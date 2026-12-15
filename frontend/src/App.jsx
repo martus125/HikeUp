@@ -23,11 +23,9 @@ import { Tabs } from "./components/Tabs";
 import { useMapData } from "./hooks/useMapData";
 import { useScrollTopButton } from "./hooks/useScrollTopButton";
 import {
-  createPointMap,
   filterPoints,
   getPointName,
   getUniqueSortedPoints,
-  normalizePointList,
 } from "./utils/points";
 
 const DEFAULT_EXPERIENCE_LEVEL = "intermediate";
@@ -78,7 +76,7 @@ function App() {
 
   const plannerRef = useRef(null);
   const showScrollTop = useScrollTopButton();
-  const { graph, searchPoints, loadingGraph } = useMapData();
+  const { searchPoints, loadingGraph } = useMapData();
 
   const [activeTab, setActiveTab] = useState("plan");
   const [startId, setStartId] = useState("");
@@ -151,16 +149,7 @@ function App() {
     return () => { cancelled = true; };
   }, [user]);
 
-  const nodes = useMemo(() => normalizePointList(graph.nodes), [graph.nodes]);
-  const edges = useMemo(
-    () => (Array.isArray(graph.edges) ? graph.edges : Object.values(graph.edges || {})),
-    [graph.edges],
-  );
-  const nodeById = useMemo(() => createPointMap(nodes), [nodes]);
-  const allSearchPoints = useMemo(() => {
-    const source = searchPoints.length > 0 ? searchPoints : nodes;
-    return getUniqueSortedPoints(source);
-  }, [searchPoints, nodes]);
+  const allSearchPoints = useMemo(() => getUniqueSortedPoints(searchPoints), [searchPoints]);
 
   const filteredStartNodes = useMemo(
     () => filterPoints(allSearchPoints, startSearch),
@@ -308,10 +297,10 @@ function App() {
         pathIds: route.path_ids || routeNodes.map((node) => node.id),
         routeNodes,
         positions: normalizePositions(route.positions, routeNodes),
-        distance: Number(route.total_distance_km || 0),
-        time: Number(route.total_time_min || 0),
-        elevation: Number(route.total_elevation_gain_m || 0),
-        difficulty: Number(route.total_difficulty || 0),
+        distance: Number(route.totals?.distance_km || 0),
+        time: Number(route.totals?.time_min || 0),
+        elevation: Number(route.totals?.elevation_gain_m || 0),
+        difficulty: Number(route.totals?.difficulty || 0),
         routeWeight: Number(route.route_weight || 0),
         criterion: route.criterion || criterion,
         metrics: route.metrics || {},
@@ -338,13 +327,9 @@ function App() {
         personalizationEnabled: user ? personalizationEnabled : undefined,
       });
 
-      const routes = Array.isArray(data.routes)
-        ? data.routes
-            .map(normalizeAlgorithmRoute)
-            .filter((route) => route.positions.length > 1)
-        : [normalizeAlgorithmRoute(data)].filter(
-            (route) => route.positions.length > 1,
-          );
+      const routes = (data.routes || [])
+        .map(normalizeAlgorithmRoute)
+        .filter((route) => route.positions.length > 1);
 
       if (routes.length === 0) {
         throw new Error("Backend nie zwrócił poprawnej geometrii trasy.");
@@ -742,8 +727,6 @@ function App() {
           <div className="map-wrapper">
             <RouteMap
               nodes={searchPoints}
-              edges={edges}
-              nodeById={nodeById}
               routeResult={activeTab === "favorites" && favoritePreview ? favoritePreview : routeResult}
               onSetStart={selectStartPoint}
               onSetEnd={selectEndPoint}

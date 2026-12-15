@@ -205,14 +205,13 @@ class ElevationAlgorithmsTests(unittest.TestCase):
             algorithm_key="dijkstra",
             algorithm_label="Dijkstra",
             route_result=result,
-            routing_nodes=NODES,
-            routing_edges=[EDGE],
+            node_lookup={node["id"]: node for node in NODES},
             start_point=None,
             end_point=None,
             criterion="elevation",
         )
 
-        self.assertEqual(response["total_elevation_gain_m"], 120)
+        self.assertEqual(response["totals"]["elevation_gain_m"], 120)
 
     def test_extreme_slope_artifact_has_bounded_cost(self):
         limits = get_limits("intermediate")

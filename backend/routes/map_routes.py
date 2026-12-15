@@ -16,7 +16,6 @@ from models.experience_config import (
 )
 
 from services.map_service import (
-    load_full_map,
     load_points,
     resolve_routing_node,
 )
@@ -52,23 +51,8 @@ ROUTE_ALGORITHMS = [
 ]
 
 
-def get_total_value(route_result, totals, *keys, default=0):
-    for key in keys:
-        if key in totals and totals.get(key) is not None:
-            return totals.get(key)
-
-        if key in route_result and route_result.get(key) is not None:
-            return route_result.get(key)
-
-    return default
-
-
-def build_route_points_fast(
-    path_ids,
-    node_lookup,
-    start_point=None,
-    end_point=None,
-):
+def build_route_points(path_ids, node_lookup, start_point=None, end_point=None):
+    """Lista węzłów trasy z nazwami wybranych punktów na początku i końcu."""
     path_points = []
 
     for node_id in path_ids:
@@ -89,21 +73,16 @@ def build_route_points_fast(
         )
 
     if path_points and start_point:
-        path_points[0]["name"] = start_point.get(
-            "name",
-            path_points[0].get("name", ""),
-        )
+        path_points[0]["name"] = start_point.get("name", path_points[0].get("name", ""))
 
     if path_points and end_point:
-        path_points[-1]["name"] = end_point.get(
-            "name",
-            path_points[-1].get("name", ""),
-        )
+        path_points[-1]["name"] = end_point.get("name", path_points[-1].get("name", ""))
 
     return path_points
 
 
-def build_route_positions_fast(path_ids, node_lookup):
+def build_route_positions(path_ids, node_lookup):
+    """Współrzędne [lat, lng] kolejnych węzłów do narysowania linii trasy."""
     positions = []
 
     for node_id in path_ids:
@@ -123,122 +102,35 @@ def build_route_positions_fast(path_ids, node_lookup):
     return positions
 
 
-def build_node_lookup(routing_nodes):
-    if isinstance(routing_nodes, dict):
-        return routing_nodes
-
-    node_lookup = {}
-
-    for node in routing_nodes:
-        node_id = node.get("id")
-
-        if node_id is not None:
-            node_lookup[node_id] = node
-
-    return node_lookup
-
-
 def build_single_route_response(
     algorithm_key,
     algorithm_label,
     route_result,
-    routing_nodes,
-    routing_edges,
+    node_lookup,
     start_point,
     end_point,
     criterion,
-    node_lookup=None,
 ):
-    node_lookup = node_lookup or build_node_lookup(routing_nodes)
-
+    """Opis jednej trasy w odpowiedzi API; parametry trasy są w ``totals``."""
     path_ids = route_result["path"]
-
-    path_points = build_route_points_fast(
-        path_ids,
-        node_lookup,
-        start_point=start_point,
-        end_point=end_point,
-    )
-
-    route_positions = build_route_positions_fast(
-        path_ids,
-        node_lookup,
-    )
-
-    totals = route_result.get("totals", {})
-    metrics = route_result.get("metrics", {})
-
-    distance = get_total_value(
-        route_result,
-        totals,
-        "distance_km",
-        "distance",
-        default=0,
-    )
-    route_time = get_total_value(
-        route_result,
-        totals,
-        "time_min",
-        "time",
-        default=0,
-    )
-    difficulty = totals.get("difficulty")
-    elevation_gain = get_total_value(
-        route_result,
-        totals,
-        "elevation_gain_m",
-        "total_elevation_gain",
-        default=0,
-    )
-    route_weight = metrics.get(
-        "route_weight",
-        route_result.get("route_weight", 0),
-    )
 
     return {
         "algorithm": algorithm_key,
         "label": algorithm_label,
-        "path": path_points,
-        "positions": route_positions,
-        "path_ids": path_ids,
-        "total_distance_km": distance,
-        "total_time_min": route_time,
-        "total_difficulty": difficulty,
-        "total_elevation_gain_m": elevation_gain,
-        "total_elevation_loss_m": totals.get("elevation_loss_m", 0),
-        "route_weight": route_weight,
-        "max_slope_percent": totals.get("max_slope_percent", 0),
-        "average_slope_percent": totals.get("average_slope_percent", 0),
-        "shelters_count": totals.get("shelters_count", 0),
-
-        # Zachowane aliasy pozwalają obsłużyć starsze i nowsze komponenty UI.
-        "distance": distance,
-        "time": route_time,
-        "difficulty": difficulty,
-        "elevation": elevation_gain,
-        "routeWeight": route_weight,
         "criterion": criterion,
-        "metrics": metrics,
-        "totals": totals,
+        "path": build_route_points(path_ids, node_lookup, start_point, end_point),
+        "positions": build_route_positions(path_ids, node_lookup),
+        "path_ids": path_ids,
+        "route_weight": route_result["route_weight"],
+        "totals": route_result["totals"],
         "raw_totals": route_result.get("raw_totals"),
+        "metrics": route_result.get("metrics", {}),
         "profile_evaluation": route_result.get("profile_evaluation") or {},
         "warnings": route_result.get("warnings", []),
-        "recommendation_status": route_result.get(
-            "recommendation_status",
-            "recommended",
-        ),
-        "personalization_enabled": route_result.get(
-            "personalization_enabled",
-            True,
-        ),
+        "recommendation_status": route_result.get("recommendation_status", "recommended"),
+        "personalization_enabled": route_result.get("personalization_enabled", True),
         "message": route_result.get("message"),
     }
-
-
-@map_bp.route("/graph", methods=["GET"])
-def get_graph():
-    points = load_points()
-    return jsonify({"success": True, "nodes": points, "edges": []})
 
 
 @map_bp.route("/points", methods=["GET"])
@@ -252,19 +144,6 @@ def get_points():
                 "message": f"Błąd pobierania punktów: {error}",
             }
         ), 500
-
-
-@map_bp.route("/full-map", methods=["GET"])
-def get_full_map_info():
-    full_map = load_full_map()
-
-    return jsonify(
-        {
-            "success": True,
-            "nodes_count": len(full_map["nodes"]),
-            "edges_count": len(full_map["edges"]),
-        }
-    )
 
 
 def load_route_profile():
@@ -440,9 +319,8 @@ def route():
                     )
                 response = build_single_route_response(
                     algorithm_key=key, algorithm_label=config["label"], route_result=result,
-                    routing_nodes=context.nodes, routing_edges=context.edges,
-                    start_point=start_point, end_point=end_point, criterion=criterion,
                     node_lookup=context.nodes_by_id,
+                    start_point=start_point, end_point=end_point, criterion=criterion,
                 )
                 response["visited_shelters"] = visited_shelters(response["path_ids"], shelters)
                 response["nearby_shelters"] = list_shelters_near_route(
@@ -472,13 +350,6 @@ def route():
                 "ograniczeń dostępu. Odcinki sezonowe i warunkowe są wyłączone z planowania."
             ), debug={"algorithm_errors": algorithm_errors}), 404
 
-        primary = next((item for item in routes if item["algorithm"] == "dijkstra"), routes[0])
-        # Pola głównej trasy pozostają dostępne dla obecnego interfejsu i klientów API.
-        primary_fields = {key: primary[key] for key in (
-            "algorithm", "label", "path", "positions", "path_ids", "total_distance_km",
-            "total_time_min", "total_difficulty", "total_elevation_gain_m", "route_weight", "metrics",
-            "visited_shelters", "nearby_shelters",
-        )}
         return jsonify(
             success=True, routes=routes, algorithm_errors=algorithm_errors,
             start_point=start_point, end_point=end_point,
@@ -488,7 +359,7 @@ def route():
                 "routing_context_load_ms": context_load_time_ms,
                 "routing_context_cache_hit": context_was_cached,
                 "nodes_count": len(context.nodes_by_id), "edges_count": len(context.edges),
-            }, totals=primary["totals"], **primary_fields,
+            },
         )
     except Exception as error:
         current_app.logger.exception("Błąd endpointu /api/route")

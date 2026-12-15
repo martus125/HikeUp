@@ -1,7 +1,7 @@
 """Add OSM restrictions to an existing map without regenerating elevations.
 
-python scripts/enrich_access_data.py --fetch --apply
-python scripts/enrich_access_data.py --osm-file snapshot.json --apply
+python data_pipeline/enrich_access_data.py --fetch --apply
+python data_pipeline/enrich_access_data.py --osm-file snapshot.json --apply
 Without --apply only reports counts. Snapshot is retained for reproducibility.
 """
 import argparse
@@ -16,7 +16,7 @@ import urllib.request
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 from algorithms.access import ACCESS_KEYS, allowed_directions
-from scripts.generate_full_map import SAC_LEVELS
+from data_pipeline.generate_full_map import SAC_LEVELS
 
 DEFAULT_MAP = BACKEND / "mapa" / "cala_mapa.json"
 DEFAULT_SNAPSHOT = BACKEND / "mapa" / "osm_access_snapshot.json"

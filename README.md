@@ -101,4 +101,4 @@ Testy backendu blokują rzeczywiste połączenia z bazą. Testy badawcze używaj
 
 Opis narzędzi znajdziesz w [research/README.md](research/README.md).
 
-Skrypty przygotowania danych mapowych mają oddzielne wymagania. Generatory w `backend/mapa/` używają OSMnx i pandas, `fill_elevations_from_api.py` używa Requests. Uruchomienie aplikacji, testów i porównania tras korzysta z istniejących danych mapowych.
+Skrypty przygotowania danych mapowych i ich kolejność opisuje [backend/data_pipeline/README.md](backend/data_pipeline/README.md). Uruchomienie aplikacji, testów i porównania tras korzysta z istniejących danych mapowych.

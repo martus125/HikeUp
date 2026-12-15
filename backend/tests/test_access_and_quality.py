@@ -10,8 +10,8 @@ from algorithms.dijkstra import calculate_route as dijkstra
 from algorithms.astar import calculate_route as astar
 from algorithms.greedy import calculate_route as greedy
 from algorithms.custom import calculate_route as custom
-from scripts.enrich_access_data import enrich
-from scripts.generate_full_map import build_full_map
+from data_pipeline.enrich_access_data import enrich
+from data_pipeline.generate_full_map import build_full_map
 from services.routing_context import build_routing_context
 from validation import saved_path_exists, ValidationError
 from test_auth import auth_app

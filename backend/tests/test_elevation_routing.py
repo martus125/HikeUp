@@ -16,7 +16,7 @@ from algorithms.weights import (
 )
 from models.experience_config import get_limits
 from routes.map_routes import build_single_route_response
-from scripts.fill_edge_elevation_data import (
+from data_pipeline.fill_edge_elevation_data import (
     calculate_hiking_time_minutes,
     update_edges,
 )

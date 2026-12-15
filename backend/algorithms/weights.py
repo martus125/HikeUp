@@ -101,7 +101,7 @@ def difficulty_for_cost(edge):
 
 
 def estimate_hiking_time_minutes(edge):
-    """Czas skierowanego ?uku z dodatni? poprawk? Langmuira."""
+    """Czas przejścia skierowanego łuku w minutach (Naismith z dodatnią poprawką Langmuira)."""
     distance = max(0.0, as_number(edge.get("distance_km")))
     gain = max(0.0, as_number(edge.get("elevation_gain_m")))
     loss = max(0.0, as_number(edge.get("elevation_loss_m")))

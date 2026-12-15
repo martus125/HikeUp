@@ -1,9 +1,9 @@
-'''logowanie i rejestracja uzytkownika'''
-from flask import Blueprint, jsonify, request, g
-from auth import COOKIE_NAME, establish_session, login_required, revoke_session
+"""Endpointy rejestracji, logowania i sesji użytkownika."""
+from flask import Blueprint, g, jsonify, request
 
+from auth import COOKIE_NAME, establish_session, login_required, revoke_session
 from database import create_user, verify_user
-from validation import text, email_address, password_value
+from validation import email_address, password_value, text
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
 

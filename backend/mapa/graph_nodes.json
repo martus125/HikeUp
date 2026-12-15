@@ -195,7 +195,7 @@
       "type": "saddle",
       "lat": 49.2184851,
       "lng": 20.0279486,
-      "elevation": 0.0,
+      "elevation": 2211.0,
       "nearest_routing_node_id": "node/460928364"
     },
     {
@@ -321,7 +321,7 @@
       "type": "waterfall",
       "lat": 49.2346015,
       "lng": 20.0875982,
-      "elevation": 0.0,
+      "elevation": 1158.0,
       "nearest_routing_node_id": "node/991638839"
     },
     {
@@ -357,7 +357,7 @@
       "type": "saddle",
       "lat": 49.2272002,
       "lng": 20.0351232,
-      "elevation": 0.0,
+      "elevation": 2096.0,
       "nearest_routing_node_id": "node/1200864855"
     },
     {
@@ -393,7 +393,7 @@
       "type": "waterfall",
       "lat": 49.234321,
       "lng": 20.0872835,
-      "elevation": 0.0,
+      "elevation": 1128.0,
       "nearest_routing_node_id": "node/11134971931"
     },
     {
@@ -456,7 +456,7 @@
       "type": "shelter",
       "lat": 49.2497961,
       "lng": 19.9518964,
-      "elevation": 0.0,
+      "elevation": 1389.0,
       "nearest_routing_node_id": "node/2488594938"
     },
     {
@@ -465,7 +465,7 @@
       "type": "shelter",
       "lat": 49.2015185,
       "lng": 20.0709401,
-      "elevation": 0.0,
+      "elevation": 1399.0,
       "nearest_routing_node_id": "node/3048258309"
     },
     {
@@ -474,7 +474,7 @@
       "type": "shelter",
       "lat": 49.228845,
       "lng": 19.8590063,
-      "elevation": 0.0,
+      "elevation": 1105.0,
       "nearest_routing_node_id": "node/2487026133"
     },
     {
@@ -483,7 +483,7 @@
       "type": "shelter",
       "lat": 49.2365213,
       "lng": 19.7885348,
-      "elevation": 0.0,
+      "elevation": 1176.0,
       "nearest_routing_node_id": "node/9216911337"
     },
     {
@@ -501,7 +501,7 @@
       "type": "shelter",
       "lat": 49.2336378,
       "lng": 20.0956232,
-      "elevation": 0.0,
+      "elevation": 1048.0,
       "nearest_routing_node_id": "node/2597128716"
     },
     {
@@ -519,7 +519,7 @@
       "type": "attraction",
       "lat": 49.2140196,
       "lng": 20.0440391,
-      "elevation": 0.0,
+      "elevation": 1616.0,
       "nearest_routing_node_id": "node/4262890322"
     },
     {
@@ -528,7 +528,7 @@
       "type": "waterfall",
       "lat": 49.2593548,
       "lng": 19.9303018,
-      "elevation": 0.0,
+      "elevation": 1153.0,
       "nearest_routing_node_id": "node/2097797498"
     },
     {
@@ -573,7 +573,7 @@
       "type": "saddle",
       "lat": 49.2637982,
       "lng": 19.9937858,
-      "elevation": 0.0,
+      "elevation": 1286.0,
       "nearest_routing_node_id": "node/5871741887"
     },
     {
@@ -591,7 +591,7 @@
       "type": "shelter",
       "lat": 49.2019347,
       "lng": 20.070583,
-      "elevation": 0.0,
+      "elevation": 1399.0,
       "nearest_routing_node_id": "node/991639164"
     },
     {
@@ -627,7 +627,7 @@
       "type": "viewpoint",
       "lat": 49.229281,
       "lng": 20.011508,
-      "elevation": 0.0,
+      "elevation": 1835.0,
       "nearest_routing_node_id": "node/2570573563"
     },
     {
@@ -762,7 +762,7 @@
       "type": "peak",
       "lat": 49.218927,
       "lng": 20.02034,
-      "elevation": 0.0,
+      "elevation": 2161.0,
       "nearest_routing_node_id": "node/8709973240"
     },
     {

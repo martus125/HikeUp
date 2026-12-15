@@ -1,28 +1,31 @@
-from auth import current_user_id
-from validation import route_input, ValidationError
-# Endpointy API związane z mapą, punktami i wyznaczaniem tras wszystkimi algorytmami
-from flask import Blueprint, current_app, jsonify, request
+"""Endpointy punktów mapy i wyznaczania tras wszystkimi algorytmami."""
 import time
 
-from algorithms.dijkstra import calculate_route as calculate_dijkstra
-from algorithms.astar import calculate_route as calculate_astar
-from algorithms.greedy import calculate_route as calculate_greedy
-from algorithms.custom import calculate_route as calculate_custom_hikeup, evaluate_route_profile, FALLBACK_MESSAGE, visited_shelters, individual_limits_allow_candidate
-from algorithms.common import SearchMetrics, build_algorithm_result, calculate_route_totals, round_route_totals, list_shelters_near_route
-from algorithms.weights import validate_criterion
-from models.experience_config import (
-    apply_shelter_preference,
-    get_limits,
-)
+from flask import Blueprint, current_app, jsonify, request
 
-from services.map_service import (
-    load_points,
-    resolve_routing_node,
+from algorithms.astar import calculate_route as calculate_astar
+from algorithms.common import (
+    SearchMetrics,
+    build_algorithm_result,
+    calculate_route_totals,
+    list_shelters_near_route,
+    round_route_totals,
 )
-from services.routing_context import (
-    load_routing_context,
-    routing_context_is_cached,
+from algorithms.custom import (
+    FALLBACK_MESSAGE,
+    calculate_route as calculate_custom_hikeup,
+    evaluate_route_profile,
+    individual_limits_allow_candidate,
+    visited_shelters,
 )
+from algorithms.dijkstra import calculate_route as calculate_dijkstra
+from algorithms.greedy import calculate_route as calculate_greedy
+from algorithms.weights import validate_criterion
+from auth import current_user_id
+from models.experience_config import apply_shelter_preference, get_limits
+from services.map_service import load_points, resolve_routing_node
+from services.routing_context import load_routing_context, routing_context_is_cached
+from validation import ValidationError, route_input
 
 map_bp = Blueprint("map", __name__, url_prefix="/api")
 

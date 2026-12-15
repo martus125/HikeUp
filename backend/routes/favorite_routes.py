@@ -1,14 +1,14 @@
+"""Endpointy ulubionych tras: zapis, odczyt i usuwanie."""
 from math import fsum
+
+from flask import Blueprint, current_app, jsonify, request
 
 from algorithms.common import make_directional_edge
 from algorithms.weights import TIME_MODEL_VERSION, estimate_hiking_time_minutes
 from auth import current_user_id, login_required
-'''dodawanie trasy do ulubionych i pobieranie ulubionych tras'''
-from flask import Blueprint, current_app, jsonify, request
-
 from database import add_favorite_route, delete_favorite_route, get_favorite_routes
-from validation import favorite_data, saved_path_exists
 from services.routing_context import load_routing_context
+from validation import favorite_data, saved_path_exists
 
 favorites_bp = Blueprint("favorites", __name__, url_prefix="/api/favorites")
 

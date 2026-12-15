@@ -1,5 +1,7 @@
+"""Endpointy profilu użytkownika używanego do personalizacji tras."""
+from flask import Blueprint, jsonify, request
+
 from auth import current_user_id, login_required
-from flask import Blueprint, request, jsonify
 from database import get_user_profile, update_user_profile
 from validation import profile_data
 

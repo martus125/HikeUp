@@ -4,6 +4,7 @@ from time import perf_counter_ns
 
 from algorithms.access import difficulty_is_known
 from algorithms import weights
+from algorithms.heuristics import build_node_map
 from algorithms.common import (
     SHELTER_TYPES, SearchMetrics, build_algorithm_result, build_edge_map,
     build_graph, calculate_route_totals,
@@ -256,15 +257,15 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
     }
 
 
-def map_shelters(nodes, points, node_ids=None):
-    """Map unique shelter POIs to their routing nodes."""
+def map_shelters(nodes_by_id, points):
+    """Przypisuje unikalne schroniska do węzłów grafu szlaków."""
     if isinstance(points, dict):
         points = points.values()
     shelters = {}
     for point in points or []:
         if point.get("type") not in SHELTER_TYPES:
             continue
-        node_id = resolve_routing_node(point, nodes, node_ids)
+        node_id = resolve_routing_node(point, nodes_by_id)
         if node_id is not None:
             shelter_id = point.get("id") or node_id
             shelters[shelter_id] = {"id": shelter_id, "name": point.get("name", ""),
@@ -443,8 +444,10 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
     pool = preferred or acceptable
     rerouted = False
     shelter_reason = "preference_disabled"
-    shelters = map_shelters(nodes, routing_context.points if routing_context is not None else points,
-                            routing_context.node_ids if routing_context is not None else None)
+    shelters = map_shelters(
+        node_lookup if node_lookup is not None else build_node_map(nodes),
+        routing_context.points if routing_context is not None else points,
+    )
     shelter_ids = {shelter["routing_node_id"] for shelter in shelters
                    if shelter["routing_node_id"] in graph}
     if pool:

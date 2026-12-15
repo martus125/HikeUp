@@ -390,7 +390,7 @@ def route():
 
         start_point, *waypoints, end_point = stops
         routing_stops = [
-            resolve_routing_node(point, context.nodes, context.node_ids) for point in stops
+            resolve_routing_node(point, context.nodes_by_id) for point in stops
         ]
         if any(node is None for node in routing_stops):
             return jsonify(success=False, message=(
@@ -402,7 +402,7 @@ def route():
         if waypoints and any(left == right for left, right in legs):
             return jsonify(success=False, message="Kolejne punkty prowadzą do tego samego węzła szlaku."), 400
 
-        shelters = map_shelters(context.nodes, context.points, context.node_ids)
+        shelters = map_shelters(context.nodes_by_id, context.points)
         routes, algorithm_legs, algorithm_errors = [], {}, {}
         for config in ROUTE_ALGORITHMS:
             key = config["key"]

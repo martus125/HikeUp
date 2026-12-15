@@ -121,12 +121,12 @@ def saved_path_exists(path, context):
     ids = path["node_ids"]
     if start is None or end is None or any(node not in context.node_ids for node in ids):
         raise ValidationError("Ścieżka zawiera nieistniejące punkty lub węzły.")
-    if (resolve_routing_node(start, context.nodes, context.node_ids) != ids[0]
-            or resolve_routing_node(end, context.nodes, context.node_ids) != ids[-1]):
+    if (resolve_routing_node(start, context.nodes_by_id) != ids[0]
+            or resolve_routing_node(end, context.nodes_by_id) != ids[-1]):
         raise ValidationError("Końce ścieżki nie odpowiadają wybranym punktom.")
     interior = iter(ids[1:-1])
     for point_id in path.get("waypoints", []):
-        node_id = resolve_routing_node(context.points_by_id.get(point_id), context.nodes, context.node_ids)
+        node_id = resolve_routing_node(context.points_by_id.get(point_id), context.nodes_by_id)
         if node_id is None or node_id not in interior:
             raise ValidationError("Ścieżka nie przechodzi przez wybrane punkty pośrednie w podanej kolejności.")
     if any(not any(item["node"] == end for item in context.graph.get(start, []))

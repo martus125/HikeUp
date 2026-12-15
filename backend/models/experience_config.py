@@ -91,25 +91,11 @@ EXPERIENCE_LIMITS = {
     },
 }
 
-LEGACY_EXPERIENCE_LEVELS = {"expert": "advanced", "senior": "beginner"}
-
-
-def normalize_experience_level(experience_level):
-    """Mapuje historyczne identyfikatory zapisanych profili."""
-    return LEGACY_EXPERIENCE_LEVELS.get(experience_level, experience_level)
-
-
 def get_limits(experience_level, custom_limits=None):
+    """Zwraca limity profilu z nałożonymi własnymi limitami użytkownika.
+
+    Nieznany lub pusty poziom jest traktowany jak profil średniozaawansowany.
     """
-    Pobierz limity dla danego poziomu doświadczenia.
-    
-    Args:
-        experience_level: str - aktualny lub historyczny identyfikator profilu
-    
-    Returns:
-        dict - limity dla danego poziomu (lub intermediate jeśli nie znaleziony)
-    """
-    experience_level = normalize_experience_level(experience_level)
     resolved_level = (
         experience_level
         if experience_level in EXPERIENCE_LIMITS
@@ -140,19 +126,10 @@ def get_limits(experience_level, custom_limits=None):
     return limits
 
 
-def as_preference_bool(value):
-    """Normalizuje wartość logiczną otrzymaną z JSON lub bazy danych."""
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.strip().lower() in {"1", "true", "yes", "on", "tak"}
-    return bool(value)
-
-
 def apply_shelter_preference(limits, prefer_shelters):
     configured_limits = dict(limits)
 
-    enabled = as_preference_bool(prefer_shelters)
+    enabled = bool(prefer_shelters)
 
     configured_limits["prefer_shelters"] = enabled
     configured_limits["shelter_bonus_factor"] = (
@@ -160,14 +137,3 @@ def apply_shelter_preference(limits, prefer_shelters):
     )
 
     return configured_limits
-
-
-def get_all_levels():
-    """Zwróć listę wszystkich dostępnych poziomów doświadczenia"""
-    return list(EXPERIENCE_LIMITS.keys())
-
-
-def get_level_name(experience_level):
-    """Pobierz polskojęzyczną nazwę poziomu"""
-    limits = get_limits(experience_level)
-    return limits.get("name", experience_level)

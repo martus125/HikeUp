@@ -73,9 +73,8 @@ CLASSIC_ALGORITHMS = (
 
 
 class ExperienceConfigTests(unittest.TestCase):
-    def test_legacy_profiles_resolve_to_current_profiles(self):
-        self.assertEqual(get_limits("expert"), get_limits("advanced"))
-        self.assertEqual(get_limits("senior"), get_limits("beginner"))
+    def test_unknown_profile_defaults_to_intermediate(self):
+        self.assertEqual(get_limits("expert"), get_limits("intermediate"))
 
     def test_missing_experience_defaults_to_intermediate(self):
         for level in ("", None):

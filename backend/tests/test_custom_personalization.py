@@ -6,7 +6,7 @@ import pytest
 import database
 from algorithms import astar, custom, dijkstra, greedy
 from algorithms.weights import custom_hikeup_edge_weight
-from models.experience_config import apply_shelter_preference, get_all_levels, get_limits
+from models.experience_config import EXPERIENCE_LIMITS, apply_shelter_preference, get_limits
 from services.routing_context import build_routing_context
 from test_auth import auth_app, sign_in  # noqa: F401
 from validation import ValidationError, profile_data
@@ -29,7 +29,7 @@ def test_profiles_are_independent_and_accepted(level, expected):
 
 
 def test_only_current_profiles_are_selectable():
-    assert get_all_levels() == list(PROFILES)
+    assert list(EXPERIENCE_LIMITS) == list(PROFILES)
     for level in ("expert", "senior"):
         with pytest.raises(ValidationError):
             profile_data({"experience_level": level})
@@ -181,8 +181,8 @@ def test_route_contract_off_and_unreachable_for_all_algorithms():
         assert algorithm.calculate_route(*args, "A", "T", routing_context=ctx)["path"] == ["A", "T"]
 
 
-@pytest.mark.parametrize("legacy,current", [("expert", "advanced"), ("senior", "beginner")])
-def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app, legacy, current):
+def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app):
+    legacy = current = "beginner"
     client = auth_app[0].test_client()
     headers = {"X-CSRF-Token": sign_in(client)}
     connection = MagicMock()

@@ -129,7 +129,7 @@ def test_route_ignores_forged_user_id(auth_app):
     context = build_routing_context(nodes, edges, points)
     import database
     with patch("routes.map_routes.load_routing_context", return_value=context), \
-         patch.object(database, "get_user_profile", return_value={"experience_level": "expert"}) as profile:
+         patch.object(database, "get_user_profile", return_value={"experience_level": "advanced"}) as profile:
         response = client.post("/api/route", json={"start": "A", "end": "B", "user_id": 99})
         assert response.status_code == 200
         profile.assert_not_called()

@@ -137,13 +137,9 @@ def build_single_route_response(
 def get_points():
     try:
         return jsonify({"success": True, "points": load_points()})
-    except Exception as error:
-        return jsonify(
-            {
-                "success": False,
-                "message": f"Błąd pobierania punktów: {error}",
-            }
-        ), 500
+    except Exception:
+        current_app.logger.exception("Nie udało się wczytać punktów mapy")
+        return jsonify(success=False, message="Nie udało się pobrać punktów mapy."), 500
 
 
 def load_route_profile():
@@ -340,15 +336,15 @@ def route():
                     response["path"][index]["name"] = point["name"]
                 response["api_response_preparation_time_ns"] = time.perf_counter_ns() - response_start
                 routes.append(response)
-            except Exception as error:
-                algorithm_errors[key] = str(error)
+            except Exception:
+                algorithm_errors[key] = "Wewnętrzny błąd algorytmu."
                 current_app.logger.exception("Błąd algorytmu %s", key)
 
         if not routes:
             return jsonify(success=False, message=(
                 "Nie znaleziono połączenia między wybranymi punktami przy uwzględnieniu "
                 "ograniczeń dostępu. Odcinki sezonowe i warunkowe są wyłączone z planowania."
-            ), debug={"algorithm_errors": algorithm_errors}), 404
+            ), algorithm_errors=algorithm_errors), 404
 
         return jsonify(
             success=True, routes=routes, algorithm_errors=algorithm_errors,
@@ -361,6 +357,6 @@ def route():
                 "nodes_count": len(context.nodes_by_id), "edges_count": len(context.edges),
             },
         )
-    except Exception as error:
+    except Exception:
         current_app.logger.exception("Błąd endpointu /api/route")
-        return jsonify(success=False, message=f"Błąd backendu w /api/route: {error}"), 500
+        return jsonify(success=False, message="Wystąpił błąd serwera podczas wyznaczania trasy."), 500

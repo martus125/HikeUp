@@ -138,7 +138,7 @@ def test_algorithm_failure_does_not_hide_other_routes(auth_app, small_context):
         )
 
     assert response.status_code == 200
-    assert response.json["algorithm_errors"] == {"dijkstra": "Test failure"}
+    assert response.json["algorithm_errors"] == {"dijkstra": "Wewnętrzny błąd algorytmu."}
     routes = {route["algorithm"]: route for route in response.json["routes"]}
     assert set(routes) == {"astar", "greedy", "custom_hikeup"}
     assert all(route["path_ids"] == ["A", "B"] for route in routes.values())

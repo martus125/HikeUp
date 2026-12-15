@@ -182,7 +182,6 @@ def test_route_contract_off_and_unreachable_for_all_algorithms():
 
 
 def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app):
-    legacy = current = "beginner"
     client = auth_app[0].test_client()
     headers = {"X-CSRF-Token": sign_in(client)}
     connection = MagicMock()
@@ -193,24 +192,22 @@ def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app):
         if "INSERT INTO user_profiles" in query:
             assert "age_years" not in query and "route_preference" not in query
             uid, level, shelters, values = parameters
-            _, age, _, preference, _, previous_limits = stored[uid]
+            previous_limits = stored[uid][3]
             limits = json.loads(values.dumps(values.adapted)) if values is not None else previous_limits
-            stored[uid] = (uid, age, level, preference, shelters, limits)
+            stored[uid] = (uid, level, shelters, limits)
         elif "FROM user_profiles" in query:
-            uid, _, level, _, shelters, limits = stored[parameters[0]]
-            cursor.fetchone.return_value = (uid, level, shelters, limits)
+            cursor.fetchone.return_value = stored[parameters[0]]
 
     cursor.execute.side_effect = execute
     settings = {"max_distance_km": 1.25, "max_time_min": 0, "max_elevation_loss_m": 100,
                 "max_elevation_gain_m": 250, "absolute_max_slope_percent": 30, "max_difficulty": 2}
-    stored[7] = (7, 30, legacy, "distance", True, settings)
+    stored[7] = (7, "beginner", True, settings)
     with patch.object(database, "get_connection", return_value=connection):
         profile = client.get("/api/profile").json
-        assert profile["experience_level"] == current
+        assert profile["experience_level"] == "beginner"
         assert "age_years" not in profile and "route_preference" not in profile
         assert profile["custom_limits"] == settings
-        assert stored[7][2] == legacy
-        assert all(get_limits(current, settings)[key] == value for key, value in settings.items())
+        assert all(get_limits("beginner", settings)[key] == value for key, value in settings.items())
         remaining = {key: value for key, value in settings.items() if key != "max_difficulty"}
         for limits in (None, settings, remaining, {}):
             payload = {"experience_level": "intermediate", "prefer_shelters": True}
@@ -219,7 +216,6 @@ def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app):
             assert client.put("/api/profile", json=payload, headers=headers).status_code == 200
             profile = client.get("/api/profile").json
             assert profile["experience_level"] == "intermediate"
-            assert (stored[7][1], stored[7][3]) == (30, "distance")
             assert profile["custom_limits"] == (settings if limits is None else limits)
             resolved = get_limits(profile["experience_level"], profile["custom_limits"])
             assert resolved["max_difficulty"] == (2 if limits in (None, settings) else 4)
@@ -230,7 +226,7 @@ def test_whole_itinerary_limits_shelter_lists_and_explicit_opt_out(auth_app):
     headers = {"X-CSRF-Token": sign_in(client)}
     ctx = context([edge("A", "B", 0.6), edge("B", "T", 0.6)],
                   [shelter("hut", "B"), {**shelter("near", "X"), "lat": 49.002}])
-    profile = {"experience_level": "advanced", "prefer_shelters": True, "route_preference": "distance",
+    profile = {"experience_level": "advanced", "prefer_shelters": True,
                "custom_limits": {"max_distance_km": 1, "max_time_min": 12}}
     data = {"start": "A", "end": "T", "waypoints": ["B"], "algorithm": "custom_hikeup"}
     with patch("routes.map_routes.load_routing_context", return_value=ctx), patch.object(

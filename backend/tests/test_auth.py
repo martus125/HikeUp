@@ -15,7 +15,7 @@ def auth_app():
     app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False,
                       FRONTEND_ORIGINS=["http://localhost:5173"])
     sessions = {}
-    user = {"id": 7, "name": "Tester", "email": "test@example.com", "experience_level": "beginner"}
+    user = {"id": 7, "name": "Tester", "email": "test@example.com"}
 
     def store(key, uid, csrf, expires):
         sessions[key] = {"user": {**user, "id": uid}, "csrf_token": csrf, "expires": expires}

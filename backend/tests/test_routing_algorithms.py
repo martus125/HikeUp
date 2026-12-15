@@ -735,9 +735,7 @@ class RouteEndpointTests(unittest.TestCase):
         database_module = types.ModuleType("database")
         database_module.get_user_profile = lambda _user_id: {
             "user_id": 15,
-            "age_years": 30,
             "experience_level": "beginner",
-            "route_preference": "najkrótsza",
             "prefer_shelters": False,
         }
         with patch(
@@ -794,9 +792,7 @@ class RouteEndpointTests(unittest.TestCase):
         database_module = types.ModuleType("database")
         database_module.get_user_profile = lambda _user_id: {
             "user_id": 7,
-            "age_years": 25,
             "experience_level": "beginner",
-            "route_preference": "najszybsza",
             "prefer_shelters": True,
         }
 
@@ -840,9 +836,7 @@ class RouteEndpointTests(unittest.TestCase):
         database_module = types.ModuleType("database")
         database_module.get_user_profile = lambda _user_id: {
             "user_id": 9,
-            "age_years": 70,
             "experience_level": "advanced",
-            "route_preference": "najłatwiejsza",
             "prefer_shelters": False,
         }
 
@@ -905,9 +899,7 @@ class RouteEndpointTests(unittest.TestCase):
         database_module = types.ModuleType("database")
         database_module.get_user_profile = lambda _user_id: {
             "user_id": 8,
-            "age_years": 30,
             "experience_level": "beginner",
-            "route_preference": "najkrótsza",
         }
 
         routing_context = build_routing_context(nodes, edges, points)

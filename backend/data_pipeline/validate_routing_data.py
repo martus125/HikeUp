@@ -12,8 +12,10 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 from algorithms.weights import estimate_hiking_time_minutes
+from config import FULL_MAP_FILE
+from services.json_files import read_json
 
-DEFAULT_MAP_FILE = BACKEND_DIR / "mapa" / "cala_mapa.json"
+DEFAULT_MAP_FILE = Path(FULL_MAP_FILE)
 DEFAULT_POI_FILE = BACKEND_DIR / "mapa" / "graph_nodes.json"
 EXPECTED_EDGE_FIELDS = (
     "distance_km",
@@ -411,8 +413,7 @@ def main():
     parser.add_argument("--poi-file", type=Path, default=DEFAULT_POI_FILE)
     args = parser.parse_args()
 
-    with args.map_file.open("r", encoding="utf-8") as file:
-        map_data = json.load(file)
+    map_data = read_json(args.map_file)
 
     poi_data = {}
     if args.poi_file.exists():

@@ -1,4 +1,4 @@
-"""Przelicza kierunkowe elevation i slope w ``cala_mapa.json``.
+"""Przelicza kierunkowe elevation i slope w pliku mapy (``cala_mapa.json.gz``).
 
 Wysokości węzłów pochodzą z modelu Copernicus DEM udostępnianego przez
 Open-Meteo Elevation API. Model ma rozdzielczość 90 m, podczas gdy niemal
@@ -18,7 +18,6 @@ import argparse
 import bisect
 import json
 import math
-import os
 import sys
 from pathlib import Path
 
@@ -26,8 +25,10 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 from algorithms.weights import estimate_hiking_time_minutes
+from config import FULL_MAP_FILE
+from services.json_files import read_json, write_json
 
-MAP_FILE = BACKEND_DIR / "mapa" / "cala_mapa.json"
+MAP_FILE = Path(FULL_MAP_FILE)
 
 # Oficjalna dokumentacja źródła: https://open-meteo.com/en/docs/elevation-api
 ELEVATION_MODEL_RESOLUTION_M = 90.0
@@ -341,10 +342,7 @@ def update_edges(map_data):
 
 def save_map(map_data, map_file):
     """Zapisuje atomowo, aby przerwanie nie uszkodziło mapy."""
-    temporary_file = map_file.with_suffix(".tmp")
-    with temporary_file.open("w", encoding="utf-8") as file:
-        json.dump(map_data, file, ensure_ascii=False, indent=2)
-    os.replace(temporary_file, map_file)
+    write_json(map_file, map_data)
 
 
 def print_statistics(statistics):
@@ -401,8 +399,7 @@ def main():
         raise FileNotFoundError(f"Nie znaleziono pliku: {args.map_file}")
 
     print(f"Wczytywanie: {args.map_file}")
-    with args.map_file.open("r", encoding="utf-8") as file:
-        map_data = json.load(file)
+    map_data = read_json(args.map_file)
 
     print(
         "Przeliczam slope w oknie 180 m (dwie komórki DEM)..."

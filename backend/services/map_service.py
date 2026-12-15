@@ -1,11 +1,11 @@
 """Wczytywanie danych mapy i przypisywanie punktów do węzłów grafu szlaków."""
-import json
 import math
 from functools import lru_cache
 
 from algorithms.heuristics import haversine_km
 from config import FULL_MAP_FILE, POI_FILE
 from models.point_types import normalize_point_type
+from services.json_files import read_json
 
 # Tolerancja dopasowania geometrycznego; nie potwierdza dostępności ani bezpieczeństwa.
 MAX_POI_SNAP_DISTANCE_M = 100.0
@@ -13,8 +13,7 @@ MAX_POI_SNAP_DISTANCE_M = 100.0
 
 @lru_cache(maxsize=None)
 def load_json(file_path):
-    with open(file_path, "r", encoding="utf-8") as file:
-        return json.load(file)
+    return read_json(file_path)
 
 
 def normalize_collection(data, key_names=("points", "nodes")):

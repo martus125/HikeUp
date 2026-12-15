@@ -9,23 +9,21 @@ Skrypt:
 - bezpiecznie kończy działanie po osiągnięciu limitu API.
 """
 
-import json
-import os
 import time
 from collections import defaultdict
 from pathlib import Path
 
+import sys
+
 import requests
 
-
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BACKEND_DIR))
+from config import FULL_MAP_FILE
+from services.json_files import read_json, write_json
 
 # Ważne: wczytujemy częściowo uzupełniony plik.
-MAP_FILE = (
-    BACKEND_DIR
-    / "mapa"
-    / "cala_mapa.json"
-)
+MAP_FILE = Path(FULL_MAP_FILE)
 
 API_URL = "https://api.open-meteo.com/v1/elevation"
 
@@ -130,20 +128,7 @@ def save_map(map_data):
     Najpierw zapisuje plik tymczasowy,
     a potem podmienia właściwy plik.
     """
-    temporary_file = MAP_FILE.with_suffix(".tmp")
-
-    with temporary_file.open(
-        "w",
-        encoding="utf-8",
-    ) as file:
-        json.dump(
-            map_data,
-            file,
-            ensure_ascii=False,
-            indent=2,
-        )
-
-    os.replace(temporary_file, MAP_FILE)
+    write_json(MAP_FILE, map_data)
 
     print("Zapisano aktualny postęp.")
 
@@ -304,11 +289,7 @@ def main():
 
     print(f"Wczytywanie mapy: {MAP_FILE}")
 
-    with MAP_FILE.open(
-        "r",
-        encoding="utf-8",
-    ) as file:
-        map_data = json.load(file)
+    map_data = read_json(MAP_FILE)
 
     raw_nodes = map_data.get("nodes")
 

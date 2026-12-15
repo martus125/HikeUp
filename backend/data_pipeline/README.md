@@ -1,6 +1,6 @@
 # Przygotowanie danych mapy
 
-Skrypty odtwarzają pliki `backend/mapa/cala_mapa.json` (graf szlaków) i aktualizują
+Skrypty odtwarzają plik `backend/mapa/cala_mapa.json.gz` (graf szlaków, skompresowany gzip) i aktualizują
 `backend/mapa/graph_nodes.json` (punkty na mapie). Aplikacja, testy i badania korzystają
 z gotowych plików, więc skrypty uruchamia się tylko przy odświeżaniu danych.
 

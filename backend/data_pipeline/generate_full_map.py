@@ -7,6 +7,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from algorithms.access import ACCESS_KEYS
+from config import FULL_MAP_FILE
+from services.json_files import write_json
 
 SAC_LEVELS = {
     "hiking": 1, "mountain_hiking": 2, "demanding_mountain_hiking": 3,
@@ -17,7 +19,6 @@ SAC_LEVELS = {
 BASE_DIR = Path(__file__).resolve().parents[1]
 MAP_DIR = BASE_DIR / "mapa"
 
-FULL_MAP_FILE = MAP_DIR / "cala_mapa.json"
 GRAPH_NODES_FILE = MAP_DIR / "graph_nodes.json"
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
@@ -214,8 +215,7 @@ def main():
     print("Buduję pełny graf szlaków...")
     full_map = build_full_map(osm_data)
 
-    with open(FULL_MAP_FILE, "w", encoding="utf-8") as file:
-        json.dump(full_map, file, ensure_ascii=False, indent=2)
+    write_json(FULL_MAP_FILE, full_map)
 
     print(f"Zapisano: {FULL_MAP_FILE}")
     print(f"Liczba węzłów: {len(full_map['nodes'])}")

@@ -16,9 +16,11 @@ import urllib.request
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 from algorithms.access import ACCESS_KEYS, allowed_directions
+from config import FULL_MAP_FILE
 from data_pipeline.generate_full_map import SAC_LEVELS
+from services.json_files import read_json, write_json
 
-DEFAULT_MAP = BACKEND / "mapa" / "cala_mapa.json"
+DEFAULT_MAP = Path(FULL_MAP_FILE)
 DEFAULT_SNAPSHOT = BACKEND / "mapa" / "osm_access_snapshot.json"
 
 
@@ -92,7 +94,7 @@ def main():
     parser.add_argument("--fetch", action="store_true")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
-    data = json.loads(args.map_file.read_text(encoding="utf-8"))
+    data = read_json(args.map_file)
     if args.fetch:
         snapshot = fetch_snapshot(data, args.endpoint)
         args.osm_file.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -100,9 +102,7 @@ def main():
         snapshot = json.loads(args.osm_file.read_text(encoding="utf-8"))
     print(json.dumps(enrich(data, snapshot), indent=2))
     if args.apply:
-        temporary = args.map_file.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        temporary.replace(args.map_file)
+        write_json(args.map_file, data, indent=1)
         print("Map updated; restart backend to refresh its routing cache.")
 
 

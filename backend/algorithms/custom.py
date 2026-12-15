@@ -444,9 +444,9 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
     pool = preferred or acceptable
     rerouted = False
     shelter_reason = "preference_disabled"
-    shelters = map_shelters(
-        node_lookup if node_lookup is not None else build_node_map(nodes),
-        routing_context.points if routing_context is not None else points,
+    shelters = (
+        routing_context.shelters if routing_context is not None
+        else map_shelters(build_node_map(nodes), points)
     )
     shelter_ids = {shelter["routing_node_id"] for shelter in shelters
                    if shelter["routing_node_id"] in graph}

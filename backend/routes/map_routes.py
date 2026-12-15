@@ -7,7 +7,7 @@ import time
 from algorithms.dijkstra import calculate_route as calculate_dijkstra
 from algorithms.astar import calculate_route as calculate_astar
 from algorithms.greedy import calculate_route as calculate_greedy
-from algorithms.custom import calculate_route as calculate_custom_hikeup, evaluate_route_profile, FALLBACK_MESSAGE, map_shelters, visited_shelters, individual_limits_allow_candidate
+from algorithms.custom import calculate_route as calculate_custom_hikeup, evaluate_route_profile, FALLBACK_MESSAGE, visited_shelters, individual_limits_allow_candidate
 from algorithms.common import SearchMetrics, build_algorithm_result, calculate_route_totals, round_route_totals, list_shelters_near_route
 from algorithms.weights import validate_criterion
 from models.experience_config import (
@@ -277,7 +277,7 @@ def route():
         if waypoints and any(left == right for left, right in legs):
             return jsonify(success=False, message="Kolejne punkty prowadzą do tego samego węzła szlaku."), 400
 
-        shelters = map_shelters(context.nodes_by_id, context.points)
+        shelters = context.shelters
         routes, algorithm_legs, algorithm_errors = [], {}, {}
         for config in ROUTE_ALGORITHMS:
             key = config["key"]

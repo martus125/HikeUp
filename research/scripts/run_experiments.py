@@ -169,7 +169,7 @@ def run_personalization(study, output, scenario, individual_profile, overrides):
     del manifest["settings"]["unknown_sac_cost"]
     (run / "generated_routes").mkdir()
     ctx = load_routing_context()
-    shelters = custom.map_shelters(ctx.nodes_by_id, ctx.points)
+    shelters = ctx.shelters
     write_json(run / "manifest.json", manifest)
     write_csv(run / "personalization.csv", PERSONAL_FIELDS, (
         row for item in manifest["scenarios"]

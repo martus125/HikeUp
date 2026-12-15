@@ -11,6 +11,7 @@ from algorithms.common import (
     build_edge_map,
     build_graph,
 )
+from algorithms.custom import map_shelters
 from algorithms.heuristics import prepare_astar_heuristic
 from services.map_service import normalize_collection, load_full_map, load_points
 
@@ -29,6 +30,7 @@ class RoutingContext:
     points_by_id: dict
     astar_vectors: dict
     astar_scales: dict
+    shelters: tuple
 
 
 def build_routing_context(nodes, edges, points=None):
@@ -59,6 +61,7 @@ def build_routing_context(nodes, edges, points=None):
         points_by_id=points_by_id,
         astar_vectors=astar_vectors,
         astar_scales=astar_scales,
+        shelters=tuple(map_shelters(nodes_by_id, points)),
     )
 
 

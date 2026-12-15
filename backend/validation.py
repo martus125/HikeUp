@@ -3,7 +3,7 @@ import math
 import re
 
 from algorithms.weights import validate_criterion
-from models.experience_config import EXPERIENCE_LIMITS, ROUTE_PREFERENCE_CRITERIA, validate_custom_limits
+from models.experience_config import EXPERIENCE_LIMITS, validate_custom_limits
 
 
 class ValidationError(ValueError):
@@ -32,21 +32,11 @@ def password_value(value, registration=False):
 
 
 def profile_data(data):
-    age = data.get("age_years")
-    if age == "" or age is None:
-        age = None
-    elif type(age) is not int or not 1 <= age <= 120:
-        raise ValidationError("Wiek musi być liczbą całkowitą od 1 do 120.")
     level = data.get("experience_level")
-    preference = data.get("route_preference")
     if level is None:
         level = ""
-    if preference is None:
-        preference = ""
     if not isinstance(level, str) or (level and level not in EXPERIENCE_LIMITS):
         raise ValidationError("Nieprawidłowy poziom doświadczenia.")
-    if not isinstance(preference, str) or (preference and preference not in ROUTE_PREFERENCE_CRITERIA):
-        raise ValidationError("Nieprawidłowa preferencja trasy.")
     shelters = data.get("prefer_shelters", False)
     if type(shelters) is not bool:
         raise ValidationError("Preferencja schronisk musi mieć wartość true lub false.")
@@ -56,7 +46,7 @@ def profile_data(data):
             validate_custom_limits(custom_limits)
         except ValueError as error:
             raise ValidationError(str(error)) from error
-    return age, level, preference, shelters, custom_limits
+    return level, shelters, custom_limits
 
 
 MAX_WAYPOINTS = 5

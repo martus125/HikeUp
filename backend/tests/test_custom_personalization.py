@@ -25,8 +25,7 @@ def test_profiles_are_independent_and_accepted(level, expected):
     keys = ("max_slope_percent", "absolute_max_slope_percent", "max_difficulty",
             "max_elevation_gain_m", "max_consecutive_steep", "preferred_elevation_per_hour")
     assert tuple(profile[key] for key in keys) == expected
-    assert profile_data({"experience_level": level, "age_years": 25})[1] == level
-    assert profile_data({"experience_level": level, "age_years": 85})[1] == level
+    assert profile_data({"experience_level": level})[0] == level
 
 
 def test_only_current_profiles_are_selectable():
@@ -192,11 +191,14 @@ def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app, 
 
     def execute(query, parameters):
         if "INSERT INTO user_profiles" in query:
-            uid, age, level, preference, shelters, values = parameters
-            limits = json.loads(values.dumps(values.adapted)) if values is not None else stored[uid][-1]
+            assert "age_years" not in query and "route_preference" not in query
+            uid, level, shelters, values = parameters
+            _, age, _, preference, _, previous_limits = stored[uid]
+            limits = json.loads(values.dumps(values.adapted)) if values is not None else previous_limits
             stored[uid] = (uid, age, level, preference, shelters, limits)
         elif "FROM user_profiles" in query:
-            cursor.fetchone.return_value = stored.get(parameters[0])
+            uid, _, level, _, shelters, limits = stored[parameters[0]]
+            cursor.fetchone.return_value = (uid, level, shelters, limits)
 
     cursor.execute.side_effect = execute
     settings = {"max_distance_km": 1.25, "max_time_min": 0, "max_elevation_loss_m": 100,
@@ -205,17 +207,19 @@ def test_saved_settings_round_trip_and_clear_with_isolated_sql_cursor(auth_app, 
     with patch.object(database, "get_connection", return_value=connection):
         profile = client.get("/api/profile").json
         assert profile["experience_level"] == current
+        assert "age_years" not in profile and "route_preference" not in profile
         assert profile["custom_limits"] == settings
         assert stored[7][2] == legacy
         assert all(get_limits(current, settings)[key] == value for key, value in settings.items())
         remaining = {key: value for key, value in settings.items() if key != "max_difficulty"}
         for limits in (None, settings, remaining, {}):
-            payload = {"experience_level": "intermediate", "age_years": 30, "prefer_shelters": True}
+            payload = {"experience_level": "intermediate", "prefer_shelters": True}
             if limits is not None:
                 payload["custom_limits"] = limits
             assert client.put("/api/profile", json=payload, headers=headers).status_code == 200
             profile = client.get("/api/profile").json
             assert profile["experience_level"] == "intermediate"
+            assert (stored[7][1], stored[7][3]) == (30, "distance")
             assert profile["custom_limits"] == (settings if limits is None else limits)
             resolved = get_limits(profile["experience_level"], profile["custom_limits"])
             assert resolved["max_difficulty"] == (2 if limits in (None, settings) else 4)

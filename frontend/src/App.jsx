@@ -28,7 +28,6 @@ import {
   getPointName,
   getUniqueSortedPoints,
   normalizePointList,
-  ROUTE_CRITERION_LABELS,
 } from "./utils/points";
 
 const DEFAULT_EXPERIENCE_LEVEL = "intermediate";
@@ -67,27 +66,11 @@ function parseFavoritePath(path) {
   }
 }
 
-const ROUTE_PREFERENCE_ALIASES = new Map([
-  ["najkrótsza", "distance"], ["najkrotsza", "distance"], ["shortest", "distance"],
-  ["najszybsza", "time"], ["fastest", "time"],
-  ["najłatwiejsza", "difficulty"], ["najlatwiejsza", "difficulty"],
-  ["easy", "difficulty"], ["easiest", "difficulty"],
-  ["najmniejsze przewyższenie", "elevation"], ["najmniejsze przewyzszenie", "elevation"],
-]);
-
-function normalizeRoutePreference(preference) {
-  if (typeof preference !== "string") return "";
-  const key = preference.trim().toLowerCase();
-  return ROUTE_PREFERENCE_ALIASES.get(key) ?? (Object.hasOwn(ROUTE_CRITERION_LABELS, key) ? key : "");
-}
-
 function App() {
   const [showUserPanel, setShowUserPanel] = useState(false);
   const [personalizationEnabled, setPersonalizationEnabled] = useState(true);
   const [profile, setProfile] = useState({
-    age_years: "",
     experience_level: DEFAULT_EXPERIENCE_LEVEL,
-    route_preference: "",
     prefer_shelters: false,
     custom_limits: {},
   });
@@ -106,7 +89,6 @@ function App() {
   const [endSearch, setEndSearch] = useState("");
   const [activeSearch, setActiveSearch] = useState(null);
   const [criterion, setCriterion] = useState(DEFAULT_ROUTE_CRITERION);
-  const criterionChosen = useRef(false);
   const [routeResult, setRouteResult] = useState(null);
   const [loadingRoutes, setLoadingRoutes] = useState(false);
   const [favoriteRoutes, setFavoriteRoutes] = useState([]);
@@ -116,9 +98,6 @@ function App() {
   const [authMode, setAuthMode] = useState("login");
   const [user, setUser] = useState(null);
   const [restoringSession, setRestoringSession] = useState(true);
-  const [preferenceReadyFor, setPreferenceReadyFor] = useState(null);
-  const userId = user?.id;
-  const loadingRoutePreference = restoringSession || (userId != null && preferenceReadyFor !== userId);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [registerName, setRegisterName] = useState("");
@@ -139,9 +118,6 @@ function App() {
     });
     const clearSession = () => {
       setUser(null);
-      criterionChosen.current = false;
-      setCriterion(DEFAULT_ROUTE_CRITERION);
-      setPreferenceReadyFor(null);
       setFavoriteRoutes([]);
       setFavoritePreview(null);
       setShowUserPanel(false);
@@ -153,23 +129,6 @@ function App() {
       window.removeEventListener("hikeup:session-expired", clearSession);
     };
   }, []);
-
-  useEffect(() => {
-    if (userId == null) return;
-
-    let cancelled = false;
-    getUserProfile().then((data) => {
-      if (!cancelled && !criterionChosen.current) {
-        setCriterion(normalizeRoutePreference(data.route_preference) || DEFAULT_ROUTE_CRITERION);
-      }
-    }).catch((error) => {
-      if (!cancelled) console.error("Could not load route preference:", error);
-    }).finally(() => {
-      if (!cancelled) setPreferenceReadyFor(userId);
-    });
-
-    return () => { cancelled = true; };
-  }, [userId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -296,13 +255,8 @@ function App() {
     plannerRef.current?.scrollIntoView({ behavior: "smooth" });
   }
 
-  function selectCriterion(value) {
-    criterionChosen.current = true;
-    setCriterion(value);
-  }
-
   async function calculateRoute(options = {}) {
-    if (loadingRoutePreference) return;
+    if (restoringSession) return;
     const selectedStartId = options?.startOverride || startId;
     const selectedEndId = options?.endOverride || endId;
     const selectedWaypoints = options.waypointsOverride ?? waypoints.map((point) => point.id);
@@ -374,13 +328,12 @@ function App() {
     }
 
     try {
-      const routeCriterion = options?.criterionOverride || criterion;
 
       const data = await fetchRoute({
         start: selectedStartId,
         end: selectedEndId,
         waypoints: selectedWaypoints,
-        criterion: routeCriterion,
+        criterion,
         algorithm: options.algorithm,
         personalizationEnabled: user ? personalizationEnabled : undefined,
       });
@@ -414,7 +367,7 @@ function App() {
         elevation: primaryRoute.elevation,
         difficulty: primaryRoute.difficulty,
         routeWeight: primaryRoute.routeWeight,
-        criterion: routeCriterion,
+        criterion,
       });
     } catch (error) {
       if (options.algorithm) throw error;
@@ -458,9 +411,6 @@ function App() {
 
     try {
       const data = await loginUser({ email: loginEmail, password: loginPassword });
-      criterionChosen.current = false;
-      setCriterion(DEFAULT_ROUTE_CRITERION);
-      setPreferenceReadyFor(null);
       setUser(data.user);
       setAuthMessage("");
       setShowAuthModal(false);
@@ -483,14 +433,9 @@ function App() {
     setFavoritePreview(null);
     setRouteResult(null);
     setUser(null);
-    criterionChosen.current = false;
-    setCriterion(DEFAULT_ROUTE_CRITERION);
-    setPreferenceReadyFor(null);
     setShowUserPanel(false);
     setProfile({
-      age_years: "",
       experience_level: DEFAULT_EXPERIENCE_LEVEL,
-      route_preference: "",
       prefer_shelters: false,
       custom_limits: {},
     });
@@ -588,16 +533,13 @@ function App() {
     if (savedWaypoints.some((point) => !point)) {
       throw new Error("Nie można odnaleźć punktu pośredniego zapisanej trasy.");
     }
-    const savedCriterion = route.criterion || "time";
     selectStartPoint(start);
     selectEndPoint(end);
     setWaypoints(savedWaypoints.map(makeWaypoint));
-    selectCriterion(savedCriterion);
     await calculateRoute({
       startOverride: start.id,
       endOverride: end.id,
       waypointsOverride: savedWaypoints.map((point) => point.id),
-      criterionOverride: savedCriterion,
       algorithm: savedPath?.algorithm || "dijkstra",
     });
     setActiveTab("plan");
@@ -611,9 +553,7 @@ function App() {
       const data = await getUserProfile();
 
       setProfile({
-        age_years: data.age_years || "",
         experience_level: data.experience_level || DEFAULT_EXPERIENCE_LEVEL,
-        route_preference: normalizeRoutePreference(data.route_preference),
         prefer_shelters: Boolean(data.prefer_shelters),
         custom_limits: data.custom_limits || {},
       });
@@ -630,9 +570,7 @@ function App() {
 
     try {
       const data = await updateUserProfile({
-        age_years: profile.age_years === "" ? null : Number(profile.age_years),
         experience_level: profile.experience_level,
-        route_preference: profile.route_preference,
         prefer_shelters: profile.prefer_shelters,
         custom_limits: Object.fromEntries(
           Object.entries(profile.custom_limits)
@@ -641,7 +579,6 @@ function App() {
         ),
       });
 
-      selectCriterion(profile.route_preference || DEFAULT_ROUTE_CRITERION);
       setRouteResult(null);
       alert(data.message || "Profil zaktualizowany!");
       setShowUserPanel(false);
@@ -723,22 +660,6 @@ function App() {
 
             <form className="profile-form" onSubmit={handleSaveProfile}>
               <label>
-                Wiek (lata)
-                <input
-                  type="number"
-                  min="1"
-                  max="120"
-                  value={profile.age_years}
-                  onChange={(event) =>
-                    setProfile({
-                      ...profile,
-                      age_years: event.target.value,
-                    })
-                  }
-                />
-              </label>
-
-              <label>
                 Poziom doświadczenia
                 <select
                   value={profile.experience_level}
@@ -757,24 +678,6 @@ function App() {
                 <small id="experience-description">
                   {EXPERIENCE_LEVELS[profile.experience_level]?.description}
                 </small>
-              </label>
-
-              <label>
-                Preferowana trasa
-                <select
-                  value={profile.route_preference}
-                  onChange={(event) =>
-                    setProfile({
-                      ...profile,
-                      route_preference: event.target.value,
-                    })
-                  }
-                >
-                  <option value="">Wybierz trasę</option>
-                  {Object.entries(ROUTE_CRITERION_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </select>
               </label>
 
               <details
@@ -856,7 +759,7 @@ function App() {
           {activeTab === "plan" && (
             <PlannerPanel
               loadingGraph={loadingGraph}
-              loadingRoutes={loadingRoutes || loadingRoutePreference}
+              loadingRoutes={loadingRoutes || restoringSession}
               startSearch={startSearch}
               endSearch={endSearch}
               activeSearch={activeSearch}
@@ -892,7 +795,7 @@ function App() {
               }}
               onStartSelect={selectStartPoint}
               onEndSelect={selectEndPoint}
-              onCriterionChange={selectCriterion}
+              onCriterionChange={setCriterion}
               canPersonalize={Boolean(user)}
               personalizationEnabled={personalizationEnabled}
               onPersonalizationChange={setPersonalizationEnabled}
@@ -908,7 +811,7 @@ function App() {
               onDelete={removeFavoriteRoute}
               onShow={showFavoriteRoute}
               onCalculate={calculateFavoriteRoute}
-              loading={loadingRoutes || loadingGraph || loadingRoutePreference}
+              loading={loadingRoutes || loadingGraph || restoringSession}
             />
           )}
         </section>

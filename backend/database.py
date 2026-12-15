@@ -276,22 +276,13 @@ def delete_favorite_route(user_id, favorite_id):
 
 
 def get_user_profile(user_id):
-    """
-    Pobierz profil użytkownika z bazy danych.
-    
-    Args:
-        user_id: int - ID użytkownika
-    
-    Returns:
-        dict - profil zawierający age_years, experience_level, route_preference
-    """
+    """Odczytaj ustawienia używane do personalizacji tras."""
     try:
         with get_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT user_id, age_years, experience_level,
-                           route_preference, prefer_shelters, custom_limits
+                    SELECT user_id, experience_level, prefer_shelters, custom_limits
                     FROM user_profiles
                     WHERE user_id = %s;
                     """,
@@ -302,19 +293,15 @@ def get_user_profile(user_id):
         if profile:
             return {
                 "user_id": profile[0],
-                "age_years": profile[1],              # ← ZMIANA
-                "experience_level": normalize_experience_level(profile[2]) or "",
-                "route_preference": profile[3] or "",
-                "prefer_shelters": bool(profile[4]),
-                "custom_limits": profile[5] or {},
+                "experience_level": normalize_experience_level(profile[1]) or "",
+                "prefer_shelters": bool(profile[2]),
+                "custom_limits": profile[3] or {},
             }
 
         # Zwróć pusty profil jeśli nie znaleziony
         return {
             "user_id": user_id,
-            "age_years": None,                        # ← ZMIANA
             "experience_level": "",
-            "route_preference": "",
             "prefer_shelters": False,
             "custom_limits": {},
         }
@@ -322,9 +309,7 @@ def get_user_profile(user_id):
         print(f"Błąd get_user_profile: {error}")
         return {
             "user_id": user_id,
-            "age_years": None,
             "experience_level": "",
-            "route_preference": "",
             "prefer_shelters": False,
             "custom_limits": {},
         }
@@ -332,34 +317,12 @@ def get_user_profile(user_id):
 
 def update_user_profile(
     user_id,
-    age_years,
     experience_level,
-    route_preference,
     prefer_shelters=False,
     custom_limits=None,
 ):
-    """
-    Zapisz/aktualizuj profil użytkownika.
-    
-    Args:
-        user_id: int - ID użytkownika
-        age_years: int lub None - wiek użytkownika
-        experience_level: str - poziom doświadczenia (beginner/intermediate/advanced)
-        route_preference: str - preferowany typ trasy
-        prefer_shelters: bool - czy preferować rozsądne warianty przy schronisku
-    
-    Returns:
-        dict - {success: bool, message: str}
-    """
+    """Zapisz ustawienia personalizacji, zachowując historyczne dane profilu."""
     try:
-        # Konwertuj age_years do liczby lub None
-        age_value = None
-        if age_years not in ("", None):
-            try:
-                age_value = int(age_years)
-            except (ValueError, TypeError):
-                age_value = None
-
         if isinstance(prefer_shelters, str):
             shelter_value = prefer_shelters.strip().lower() in {
                 "1", "true", "yes", "on", "tak"
@@ -373,33 +336,27 @@ def update_user_profile(
                     """
                     INSERT INTO user_profiles (
                         user_id,
-                        age_years,
                         experience_level,
-                        route_preference,
                         prefer_shelters,
                         custom_limits,
                         updated_at
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                    VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
                     ON CONFLICT (user_id) DO UPDATE SET
-                        age_years = EXCLUDED.age_years,
                         experience_level = EXCLUDED.experience_level,
-                        route_preference = EXCLUDED.route_preference,
                         prefer_shelters = EXCLUDED.prefer_shelters,
                         custom_limits = COALESCE(EXCLUDED.custom_limits, user_profiles.custom_limits),
                         updated_at = CURRENT_TIMESTAMP;
                     """,
                     (
                         user_id,
-                        age_value,
                         experience_level,
-                        route_preference,
                         shelter_value,
                         Json(custom_limits) if custom_limits is not None else None,
                     ),
                 )
 
-        print(f"[DB] Profil użytkownika {user_id} zaktualizowany: age={age_value}, exp={experience_level}")
+        print(f"[DB] Profil użytkownika {user_id} zaktualizowany: exp={experience_level}")
         return {
             "success": True,
             "message": "Profil użytkownika został zapisany.",

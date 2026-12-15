@@ -14,7 +14,6 @@ from algorithms.greedy import calculate_route as calculate_greedy
 from algorithms.weights import calculate_slope_percent
 from models.experience_config import (
     apply_shelter_preference,
-    criterion_from_route_preference,
     get_limits,
 )
 from routes.map_routes import (
@@ -82,17 +81,6 @@ class ExperienceConfigTests(unittest.TestCase):
         for level in ("", None):
             with self.subTest(level=level):
                 self.assertEqual(get_limits(level)["experience_level"], "intermediate")
-
-    def test_route_preference_maps_to_algorithm_criterion(self):
-        self.assertEqual(
-            criterion_from_route_preference("najkrótsza"),
-            "distance",
-        )
-        self.assertEqual(
-            criterion_from_route_preference("najłatwiejsza"),
-            "difficulty",
-        )
-        self.assertEqual(criterion_from_route_preference(""), "time")
 
     def test_shelter_bonus_requires_explicit_preference(self):
         limits = get_limits("intermediate")
@@ -849,7 +837,7 @@ class RouteEndpointTests(unittest.TestCase):
             custom["profile_evaluation"]["shelter_preference_enabled"]
         )
 
-    def test_endpoint_uses_saved_preference_when_criterion_is_missing(self):
+    def test_endpoint_uses_planner_criterion_or_time_for_all_algorithms(self):
         database_module = types.ModuleType("database")
         database_module.get_user_profile = lambda _user_id: {
             "user_id": 9,
@@ -863,30 +851,19 @@ class RouteEndpointTests(unittest.TestCase):
             "routes.map_routes.load_routing_context",
             return_value=self.routing_context,
         ), patch("routes.map_routes.current_user_id", return_value=9), patch.dict("sys.modules", {"database": database_module}):
-            response = self.client.post(
-                "/api/route",
-                json={
-                    "start": "start-poi",
-                    "end": "end-poi",
-                    "user_id": 9,
-                },
-            )
-
-        self.assertEqual(response.status_code, 200)
-        data = response.get_json()
-        self.assertEqual(data["criterion"], "difficulty")
-        self.assertTrue(
-            all(route["criterion"] == "difficulty" for route in data["routes"])
-        )
-        custom = next(
-            route
-            for route in data["routes"]
-            if route["algorithm"] == "custom_hikeup"
-        )
-        self.assertEqual(
-            custom["profile_evaluation"]["experience_level"],
-            "advanced",
-        )
+            for requested, expected in ((None, "time"), ("distance", "distance")):
+                with self.subTest(criterion=requested):
+                    payload = {"start": "start-poi", "end": "end-poi"}
+                    if requested is not None:
+                        payload["criterion"] = requested
+                    response = self.client.post("/api/route", json=payload)
+                    self.assertEqual(response.status_code, 200)
+                    data = response.get_json()
+                    self.assertEqual(data["criterion"], expected)
+                    self.assertEqual(len(data["routes"]), 4)
+                    self.assertTrue(all(route["criterion"] == expected for route in data["routes"]))
+                    custom = next(route for route in data["routes"] if route["algorithm"] == "custom_hikeup")
+                    self.assertEqual(custom["profile_evaluation"]["experience_level"], "advanced")
 
     def test_difficult_route_keeps_requested_destination(self):
         nodes = [

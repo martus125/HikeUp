@@ -12,7 +12,6 @@ from algorithms.common import SearchMetrics, build_algorithm_result, calculate_r
 from algorithms.weights import validate_criterion
 from models.experience_config import (
     apply_shelter_preference,
-    criterion_from_route_preference,
     get_limits,
 )
 
@@ -371,9 +370,7 @@ def route():
         profile, personalization_enabled = (
             ({}, False) if data.get("personalization_enabled") is False else load_route_profile()
         )
-        criterion = data.get("criterion") or criterion_from_route_preference(
-            profile.get("route_preference"), default="time",
-        )
+        criterion = data.get("criterion") or "time"
         validate_criterion(criterion)
         user_limits = apply_shelter_preference(
             get_limits(profile.get("experience_level"), profile.get("custom_limits")),

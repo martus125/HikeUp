@@ -162,33 +162,6 @@ def apply_shelter_preference(limits, prefer_shelters):
     return configured_limits
 
 
-ROUTE_PREFERENCE_CRITERIA = {
-    "najkrótsza": "distance",
-    "najkrotsza": "distance",
-    "shortest": "distance",
-    "distance": "distance",
-    "najszybsza": "time",
-    "fastest": "time",
-    "time": "time",
-    "najłatwiejsza": "difficulty",
-    "najlatwiejsza": "difficulty",
-    "easy": "difficulty",
-    "easiest": "difficulty",
-    "difficulty": "difficulty",
-    "najmniejsze przewyższenie": "elevation",
-    "najmniejsze przewyzszenie": "elevation",
-    "elevation": "elevation",
-}
-
-
-def criterion_from_route_preference(route_preference, default="time"):
-    """Mapuje zapisaną preferencję profilu na kryterium algorytmów."""
-    if not isinstance(route_preference, str):
-        return default
-    normalized = route_preference.strip().lower()
-    return ROUTE_PREFERENCE_CRITERIA.get(normalized, default)
-
-
 def get_all_levels():
     """Zwróć listę wszystkich dostępnych poziomów doświadczenia"""
     return list(EXPERIENCE_LIMITS.keys())

@@ -99,6 +99,6 @@ Testy backendu blokują rzeczywiste połączenia z bazą. Testy badawcze używaj
 2. Skonfiguruj scenariusze i dodaj referencyjne pliki GPX oraz ich metadane według [instrukcji badania I](research/01_route_comparison/README.md).
 3. Uruchom wyznaczanie tras, porównanie geometrii oraz generowanie tabel, wykresów i map zgodnie z instrukcją. Archiwizuj cały katalog `research/01_route_comparison/results/<run_id>/` razem z manifestem i kopiami danych wejściowych. Katalogi poszczególnych przebiegów są ignorowane przez Git.
 
-Opis narzędzi znajdziesz w [research/README.md](research/README.md), a dotychczasowe ustalenia w [raporcie walidacji narzędzi](research/RESEARCH_TOOLS_VALIDATION.md) i [raportach backendu](backend/reports).
+Opis narzędzi znajdziesz w [research/README.md](research/README.md).
 
-Skrypty przygotowania danych mapowych mają oddzielne wymagania. Generatory w `backend/mapa/` używają OSMnx i pandas, `fill_elevations_from_api.py` używa Requests, a audyt i kuracja dostępu korzystają z NumPy, Shapely i pyproj. Uruchomienie aplikacji, testów i porównania tras korzysta z istniejących danych mapowych.
+Skrypty przygotowania danych mapowych mają oddzielne wymagania. Generatory w `backend/mapa/` używają OSMnx i pandas, `fill_elevations_from_api.py` używa Requests. Uruchomienie aplikacji, testów i porównania tras korzysta z istniejących danych mapowych.

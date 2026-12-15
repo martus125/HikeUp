@@ -46,7 +46,7 @@ $all = & $py -B research/scripts/run_route_comparison.py --criteria distance tim
 # $run = & $py -B research/scripts/run_route_comparison.py --scenario moj-przypadek --endpoint-tolerance-m 75
 ```
 
-Polecenie wypisuje bezwzględną ścieżkę nowego przebiegu. W przebiegu znajdziesz `manifest.json`, kopie konfiguracji i GPX w `inputs/`, `routes.csv` oraz JSON i GPX w `generated_routes/`. Dla nieudanej próby powstaje wiersz CSV i diagnostyczny JSON. Katalogi `generated_routes/`, `maps/` i `plots/` na poziomie badania są punktami organizacyjnymi. Właściwe artefakty są grupowane pod `results/<run_id>/`.
+Polecenie wypisuje bezwzględną ścieżkę nowego przebiegu. W przebiegu znajdziesz `manifest.json`, kopie konfiguracji i GPX w `inputs/`, `routes.csv` oraz JSON i GPX w `generated_routes/`. Dla nieudanej próby powstaje wiersz CSV i diagnostyczny JSON. Wszystkie artefakty przebiegu są grupowane pod `results/<run_id>/`.
 
 ## 4. Porównaj geometrię i wygeneruj raporty
 
@@ -71,4 +71,4 @@ Jeśli dla konkretnego scenariusza potwierdzisz zgodność metody maksymalnego n
 & $py -B -m pytest -p no:cacheprovider -q backend/tests
 ```
 
-Zachowaj cały katalog przebiegu wraz z manifestem, także jeśli dane są poza repozytorium. Wyniki w `results/` są lokalne i ignorowane przez Git. Czas wyboru jest pojedynczym pomiarem diagnostycznym. Planer referencyjny jest punktem porównania przebiegu i parametrów, a nie wzorcem optimum lub pomiarem terenu. Szczegóły metodyczne i wyniki walidacji zawiera [raport](../RESEARCH_TOOLS_VALIDATION.md).
+Zachowaj cały katalog przebiegu wraz z manifestem, także jeśli dane są poza repozytorium. Wyniki w `results/` są lokalne i ignorowane przez Git. Czas wyboru jest pojedynczym pomiarem diagnostycznym. Planer referencyjny jest punktem porównania przebiegu i parametrów, a nie wzorcem optimum lub pomiarem terenu.

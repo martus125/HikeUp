@@ -35,15 +35,6 @@ async function request(path, options = {}) {
   return data;
 }
 
-export async function fetchGraph() {
-  const data = await request("/api/graph");
-
-  return {
-    nodes: normalizePointList(data.nodes || data),
-    edges: Array.isArray(data.edges) ? data.edges : [],
-  };
-}
-
 export async function fetchPoints() {
   const data = await request("/api/points");
   return normalizePointList(data.points || data);
@@ -55,6 +46,7 @@ export async function fetchRoute({
   waypoints,
   criterion,
   algorithm,
+  personalizationEnabled,
 }) {
   return request("/api/route", {
     method: "POST",
@@ -67,6 +59,7 @@ export async function fetchRoute({
       waypoints,
       criterion,
       algorithm,
+      personalization_enabled: personalizationEnabled,
     }),
   });
 }

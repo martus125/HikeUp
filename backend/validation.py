@@ -3,14 +3,7 @@ import math
 import re
 
 from algorithms.weights import validate_criterion
-from models.experience_config import EXPERIENCE_LIMITS, ROUTE_PREFERENCE_CRITERIA
-
-
-CUSTOM_LIMIT_RANGES = {
-    "max_elevation_gain_m": (1, 10000),
-    "absolute_max_slope_percent": (5, 100),
-    "max_difficulty": (1, 6),
-}
+from models.experience_config import EXPERIENCE_LIMITS, validate_custom_limits
 
 
 class ValidationError(ValueError):
@@ -39,33 +32,21 @@ def password_value(value, registration=False):
 
 
 def profile_data(data):
-    age = data.get("age_years")
-    if age == "" or age is None:
-        age = None
-    elif type(age) is not int or not 1 <= age <= 120:
-        raise ValidationError("Wiek musi być liczbą całkowitą od 1 do 120.")
     level = data.get("experience_level")
-    preference = data.get("route_preference")
     if level is None:
         level = ""
-    if preference is None:
-        preference = ""
     if not isinstance(level, str) or (level and level not in EXPERIENCE_LIMITS):
         raise ValidationError("Nieprawidłowy poziom doświadczenia.")
-    if not isinstance(preference, str) or (preference and preference not in ROUTE_PREFERENCE_CRITERIA):
-        raise ValidationError("Nieprawidłowa preferencja trasy.")
     shelters = data.get("prefer_shelters", False)
     if type(shelters) is not bool:
         raise ValidationError("Preferencja schronisk musi mieć wartość true lub false.")
     custom_limits = data.get("custom_limits")
     if "custom_limits" in data:
-        if not isinstance(custom_limits, dict) or custom_limits.keys() - CUSTOM_LIMIT_RANGES.keys():
-            raise ValidationError("Nieprawidłowe pola własnych limitów.")
-        for key, value in custom_limits.items():
-            minimum, maximum = CUSTOM_LIMIT_RANGES[key]
-            if type(value) is not int or not minimum <= value <= maximum:
-                raise ValidationError(f"{key}: podaj liczbę całkowitą od {minimum} do {maximum}.")
-    return age, level, preference, shelters, custom_limits
+        try:
+            validate_custom_limits(custom_limits)
+        except ValueError as error:
+            raise ValidationError(str(error)) from error
+    return level, shelters, custom_limits
 
 
 MAX_WAYPOINTS = 5
@@ -97,6 +78,8 @@ def route_input(data):
         validate_criterion(data["criterion"])
     if "algorithm" in data:
         validate_algorithm(data["algorithm"])
+    if "personalization_enabled" in data and type(data["personalization_enabled"]) is not bool:
+        raise ValidationError("personalization_enabled musi mieć wartość true lub false.")
     return points
 
 
@@ -138,12 +121,12 @@ def saved_path_exists(path, context):
     ids = path["node_ids"]
     if start is None or end is None or any(node not in context.node_ids for node in ids):
         raise ValidationError("Ścieżka zawiera nieistniejące punkty lub węzły.")
-    if (resolve_routing_node(start, context.nodes, context.node_ids) != ids[0]
-            or resolve_routing_node(end, context.nodes, context.node_ids) != ids[-1]):
+    if (resolve_routing_node(start, context.nodes_by_id) != ids[0]
+            or resolve_routing_node(end, context.nodes_by_id) != ids[-1]):
         raise ValidationError("Końce ścieżki nie odpowiadają wybranym punktom.")
     interior = iter(ids[1:-1])
     for point_id in path.get("waypoints", []):
-        node_id = resolve_routing_node(context.points_by_id.get(point_id), context.nodes, context.node_ids)
+        node_id = resolve_routing_node(context.points_by_id.get(point_id), context.nodes_by_id)
         if node_id is None or node_id not in interior:
             raise ValidationError("Ścieżka nie przechodzi przez wybrane punkty pośrednie w podanej kolejności.")
     if any(not any(item["node"] == end for item in context.graph.get(start, []))

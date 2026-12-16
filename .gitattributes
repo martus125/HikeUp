@@ -1,0 +1,6 @@
+# Pliki tekstowe są przechowywane w repozytorium z końcami linii LF.
+* text=auto
+
+*.jpeg binary
+*.jpg binary
+*.png binary

@@ -16,7 +16,7 @@ from algorithms.weights import (
 )
 from models.experience_config import get_limits
 from routes.map_routes import build_single_route_response
-from scripts.fill_edge_elevation_data import (
+from data_pipeline.fill_edge_elevation_data import (
     calculate_hiking_time_minutes,
     update_edges,
 )
@@ -43,6 +43,7 @@ EDGE = {
     "distance_km": 1.0,
     "time_min": 10,
     "difficulty": 2,
+    "difficulty_known": True,
     "elevation_change_m": 120,
     "elevation_gain_m": 120,
     "elevation_loss_m": 0,
@@ -204,14 +205,13 @@ class ElevationAlgorithmsTests(unittest.TestCase):
             algorithm_key="dijkstra",
             algorithm_label="Dijkstra",
             route_result=result,
-            routing_nodes=NODES,
-            routing_edges=[EDGE],
+            node_lookup={node["id"]: node for node in NODES},
             start_point=None,
             end_point=None,
             criterion="elevation",
         )
 
-        self.assertEqual(response["total_elevation_gain_m"], 120)
+        self.assertEqual(response["totals"]["elevation_gain_m"], 120)
 
     def test_extreme_slope_artifact_has_bounded_cost(self):
         limits = get_limits("intermediate")
@@ -278,6 +278,7 @@ class ElevationAlgorithmsTests(unittest.TestCase):
                 "to": "middle",
                 "distance_km": 0.75,
                 "difficulty": 1,
+                "difficulty_known": True,
                 "elevation_change_m": 0,
                 "elevation_gain_m": 0,
                 "elevation_loss_m": 0,
@@ -288,6 +289,7 @@ class ElevationAlgorithmsTests(unittest.TestCase):
                 "to": "end",
                 "distance_km": 0.75,
                 "difficulty": 1,
+                "difficulty_known": True,
                 "elevation_change_m": 0,
                 "elevation_gain_m": 0,
                 "elevation_loss_m": 0,
@@ -333,7 +335,7 @@ class ElevationAlgorithmsTests(unittest.TestCase):
 class ElevationDataScriptTests(unittest.TestCase):
     def test_positive_micro_edge_time_does_not_round_to_zero(self):
         self.assertEqual(
-            calculate_hiking_time_minutes(0.0001, 0),
+            calculate_hiking_time_minutes({"distance_km": 0.0001}),
             0.01,
         )
 
@@ -415,3 +417,20 @@ class ElevationDataScriptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_directed_langmuir_time_and_exact_threshold():
+    import math
+    from algorithms.common import make_directional_edge
+    from algorithms.weights import STEEP_DESCENT_PERCENT, edge_weight, estimate_hiking_time_minutes
+
+    slope = STEEP_DESCENT_PERCENT
+    edge = {"from": "a", "to": "b", "distance_km": 1, "time_min": 999}
+    assert estimate_hiking_time_minutes(edge) == 12
+    descent = {**edge, "elevation_loss_m": 300}
+    for grade in (10, slope, math.nextafter(slope, 0)):
+        assert edge_weight({**descent, "slope_percent": grade}, "time") == 12
+
+    steep = {**descent, "slope_percent": math.nextafter(slope, math.inf)}
+    assert edge_weight(make_directional_edge(steep, "a", "b"), "time") == 22
+    assert edge_weight(make_directional_edge(steep, "b", "a"), "time") == 42

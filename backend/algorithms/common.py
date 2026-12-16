@@ -1,5 +1,6 @@
 import math
 from dataclasses import asdict, dataclass
+from time import perf_counter_ns
 
 from algorithms.access import allowed_directions, difficulty_is_known
 from algorithms.heuristics import haversine_km
@@ -18,16 +19,36 @@ SHELTER_TYPES = frozenset({"shelter"})
 
 @dataclass
 class SearchMetrics:
-    """
-    Metryki potrzebne do porównania algorytmów w pracy inżynierskiej.
-    """
+    """One route call's measurements, also available when it returns None."""
     visited_nodes: int = 0
     analyzed_edges: int = 0
     queue_pushes: int = 0
     execution_time_ms: float = 0.0
 
+    graph_preparation_time_ns: int = 0
+    route_selection_time_ns: int = 0
+    search_time_ns: int = 0
+    result_totals_time_ns: int = 0
+    custom: dict | None = None
+
+    ADDITIVE_FIELDS = (
+        "visited_nodes", "analyzed_edges", "queue_pushes", "execution_time_ms",
+        "graph_preparation_time_ns", "route_selection_time_ns", "search_time_ns",
+        "result_totals_time_ns",
+    )
+
     def as_dict(self):
-        return asdict(self)
+        values = asdict(self)
+        custom = values.pop("custom")
+        return {**values, **(custom or {})}
+
+    def finish_selection(self, selection_start, *, search_only=False):
+        self.route_selection_time_ns = perf_counter_ns() - selection_start
+        if search_only:
+            self.search_time_ns = self.route_selection_time_ns
+
+    def finish(self, call_start):
+        self.execution_time_ms = round((perf_counter_ns() - call_start) / 1_000_000, 3)
 
 
 def get_elevation_values(edge):
@@ -186,16 +207,16 @@ def _point_to_segment_distance_m(point, segment_start, segment_end):
     return math.hypot(nearest_x, nearest_y)
 
 
-def count_shelters_near_route(
+def list_shelters_near_route(
     path,
     nodes,
     points,
     radius_m=SHELTER_ROUTE_RADIUS_M,
     node_lookup=None,
 ):
-    """Liczy unikalne schroniska w promieniu od polilinii węzłów trasy."""
+    """Zwraca unikalne schroniska w promieniu od polilinii węzłów trasy."""
     if not path or (not nodes and not node_lookup) or not points:
-        return 0
+        return []
 
     point_items = points.values() if isinstance(points, dict) else points
     if node_lookup is None:
@@ -218,9 +239,9 @@ def count_shelters_near_route(
     ]
 
     if not route_coordinates:
-        return 0
+        return []
 
-    counted_shelters = set()
+    counted_shelters = {}
 
     for index, point in enumerate(point_items):
         if not isinstance(point, dict) or point.get("type") not in SHELTER_TYPES:
@@ -239,7 +260,7 @@ def count_shelters_near_route(
                 route_coordinates[0],
             )
             if distance <= radius_m:
-                counted_shelters.add(shelter_id)
+                counted_shelters[shelter_id] = {"id": shelter_id, "name": point.get("name", "")}
             continue
 
         if any(
@@ -254,9 +275,13 @@ def count_shelters_near_route(
                 route_coordinates[1:],
             )
         ):
-            counted_shelters.add(shelter_id)
+            counted_shelters[shelter_id] = {"id": shelter_id, "name": point.get("name", "")}
 
-    return len(counted_shelters)
+    return list(counted_shelters.values())
+
+
+def count_shelters_near_route(path, nodes, points, radius_m=SHELTER_ROUTE_RADIUS_M, node_lookup=None):
+    return len(list_shelters_near_route(path, nodes, points, radius_m, node_lookup))
 
 
 def get_shelter_proximity_strength(
@@ -315,6 +340,8 @@ def calculate_route_totals(
     points=None,
     edge_map=None,
     node_lookup=None,
+    *,
+    round_values=True,
 ):
     """
     Liczy parametry końcowej trasy:
@@ -327,8 +354,8 @@ def calculate_route_totals(
 
     total_distance = 0.0
     total_time = 0.0
-    weighted_difficulty = 0.0
-    maximum_difficulty = 0.0
+    weighted_difficulty = known_difficulty_km = 0.0
+    maximum_difficulty = None
     total_elevation_gain = 0.0
     total_elevation_loss = 0.0
     maximum_slope = 0.0
@@ -361,18 +388,17 @@ def calculate_route_totals(
             as_number(edge.get("difficulty"), 0),
         )
 
-        if not difficulty_is_known(edge):
+        if difficulty_is_known(edge):
+            known_difficulty_km += distance
+            weighted_difficulty += difficulty * distance
+            maximum_difficulty = max(maximum_difficulty or 0, difficulty)
+        else:
             unknown_difficulty_km += distance
             unknown_difficulty_edges += 1
         if edge.get("access_tags_known") is not True:
             unknown_access_km += distance
         total_distance += distance
         total_time += estimate_hiking_time_minutes(edge)
-        weighted_difficulty += difficulty * distance
-        maximum_difficulty = max(
-            maximum_difficulty,
-            difficulty,
-        )
         slope = get_slope_percent(edge)
         maximum_slope = max(maximum_slope, slope)
 
@@ -389,11 +415,7 @@ def calculate_route_totals(
             0,
         )
 
-    average_difficulty = (
-        weighted_difficulty / total_distance
-        if total_distance > 0
-        else 0.0
-    )
+    average_difficulty = weighted_difficulty / known_difficulty_km if known_difficulty_km > 0 else None
     average_slope = (
         slope_distance_sum / slope_distance
         if slope_distance > 0
@@ -406,26 +428,42 @@ def calculate_route_totals(
         node_lookup=node_lookup,
     )
 
-    return {
-        "distance_km": round(total_distance, 2),
-        "time_min": round(total_time, 2),
-        "difficulty": round(average_difficulty, 2),
-        "average_difficulty": round(average_difficulty, 2),
-        "max_difficulty": round(maximum_difficulty, 2),
-        "elevation": round(total_elevation_gain, 2),
-        "elevation_gain": round(total_elevation_gain, 2),
-        "elevation_gain_m": round(total_elevation_gain, 2),
-        "elevation_loss_m": round(total_elevation_loss, 2),
-        "max_slope_percent": round(maximum_slope, 2),
-        "average_slope_percent": round(average_slope, 2),
+    totals = {
+        "distance_km": total_distance,
+        "time_min": total_time,
+        "difficulty": average_difficulty,
+        "average_difficulty": average_difficulty,
+        "max_difficulty": maximum_difficulty,
+        "max_known_sac": maximum_difficulty,
+        "elevation": total_elevation_gain,
+        "elevation_gain": total_elevation_gain,
+        "elevation_gain_m": total_elevation_gain,
+        "elevation_loss_m": total_elevation_loss,
+        "max_slope_percent": maximum_slope,
+        "average_slope_percent": average_slope,
         "shelters_count": shelters_count,
         "difficulty_known": unknown_difficulty_edges == 0,
         "unknown_difficulty_edges": unknown_difficulty_edges,
-        "unknown_difficulty_distance_km": round(unknown_difficulty_km, 3),
-        "unknown_difficulty_percent": round(100 * unknown_difficulty_km / total_distance, 1) if total_distance else 0,
+        "unknown_difficulty_distance_km": unknown_difficulty_km,
+        "unknown_difficulty_percent": 100 * unknown_difficulty_km / total_distance if total_distance else 0,
         "unknown_access_distance_km": round(unknown_access_km, 3),
         "unknown_access_percent": round(100 * unknown_access_km / total_distance, 1) if total_distance else 0,
         "access_policy": "exclude_seasonal_and_conditional",
+    }
+    return round_route_totals(totals) if round_values else totals
+
+
+def round_route_totals(totals):
+    """Preserve the presentation precision independently of route evaluation."""
+    fields = (
+        "distance_km", "time_min", "difficulty", "average_difficulty", "max_difficulty",
+        "elevation", "elevation_gain", "elevation_gain_m", "elevation_loss_m",
+        "max_slope_percent", "average_slope_percent",
+    )
+    return {
+        **totals,
+        **{key: round(totals[key], 2) if totals[key] is not None else None for key in fields},
+        "unknown_difficulty_percent": round(totals["unknown_difficulty_percent"], 1),
     }
 
 
@@ -467,6 +505,8 @@ def build_algorithm_result(
     profile_evaluation=None,
     warnings=None,
     extra=None,
+    raw_totals=None,
+    raw_route_weight=None,
 ):
     """Buduje wspólny, kompatybilny kontrakt wyniku algorytmu."""
     metrics_data = (
@@ -479,8 +519,7 @@ def build_algorithm_result(
     route_warnings = list(warnings or [])
     if totals.get("unknown_difficulty_edges", 0):
         route_warnings.append(
-            f"Brak potwierdzonej trudności dla {totals['unknown_difficulty_percent']:g}% długości trasy. "
-            "Obliczenia używają wartości zastępczych; ocena profilu jest niepełna.")
+            f"Nieznana trudność na {totals['unknown_difficulty_percent']:g}% trasy.")
     if totals.get("unknown_access_distance_km", 0):
         route_warnings.append("Dane części trasy nie zawierają informacji o ograniczeniach dostępu. "
                               "Dostępność tych odcinków nie została potwierdzona.")
@@ -499,18 +538,13 @@ def build_algorithm_result(
         "warnings": list(dict.fromkeys(route_warnings)),
         "criterion": criterion,
         "route_weight": round(route_weight, 3),
-
-        # Pola kompatybilności pozostają dostępne dla endpointu i frontendu.
-        "distance": totals["distance_km"],
-        "time": totals["time_min"],
-        "difficulty": totals["difficulty"],
-        "elevation": totals["elevation_gain_m"],
-        "total_distance_km": totals["distance_km"],
-        "total_time_min": totals["time_min"],
-        "total_elevation_gain": totals["elevation_gain_m"],
-        "total_elevation_gain_m": totals["elevation_gain_m"],
     }
 
+    if raw_totals is not None:
+        result["raw_totals"] = {
+            **raw_totals,
+            "route_weight": route_weight if raw_route_weight is None else raw_route_weight,
+        }
     if extra:
         result.update(extra)
 

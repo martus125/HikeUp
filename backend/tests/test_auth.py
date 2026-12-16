@@ -15,7 +15,7 @@ def auth_app():
     app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False,
                       FRONTEND_ORIGINS=["http://localhost:5173"])
     sessions = {}
-    user = {"id": 7, "name": "Tester", "email": "test@example.com", "experience_level": "beginner"}
+    user = {"id": 7, "name": "Tester", "email": "test@example.com"}
 
     def store(key, uid, csrf, expires):
         sessions[key] = {"user": {**user, "id": uid}, "csrf_token": csrf, "expires": expires}
@@ -129,7 +129,7 @@ def test_route_ignores_forged_user_id(auth_app):
     context = build_routing_context(nodes, edges, points)
     import database
     with patch("routes.map_routes.load_routing_context", return_value=context), \
-         patch.object(database, "get_user_profile", return_value={"experience_level": "expert"}) as profile:
+         patch.object(database, "get_user_profile", return_value={"experience_level": "advanced"}) as profile:
         response = client.post("/api/route", json={"start": "A", "end": "B", "user_id": 99})
         assert response.status_code == 200
         profile.assert_not_called()
@@ -139,6 +139,8 @@ def test_route_ignores_forged_user_id(auth_app):
         response = client.post("/api/route", json={"start": "A", "end": "B", "user_id": 99}, headers={"X-CSRF-Token": csrf})
         assert response.status_code == 200
         profile.assert_called_once_with(7)
+        custom = next(r for r in response.get_json()["routes"] if r["algorithm"] == "custom_hikeup")
+        assert custom["profile_evaluation"]["experience_level"] == "advanced"
 
 
 def test_logout_revokes_cookie_copied_to_another_client(auth_app):

@@ -109,8 +109,6 @@ function RouteViewport({ routeResult }) {
 
 export function RouteMap({
   nodes,
-  edges,
-  nodeById,
   routeResult,
   onSetStart,
   onSetEnd,
@@ -142,27 +140,6 @@ export function RouteMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      {edges.map((edge, index) => {
-        const from = nodeById[edge.from];
-        const to = nodeById[edge.to];
-
-        if (!from || !to) return null;
-
-        return (
-          <Polyline
-            key={`${edge.from}-${edge.to}-${index}`}
-            positions={[
-              [from.lat, from.lng],
-              [to.lat, to.lng],
-            ]}
-            pathOptions={{
-              color: "#9ca3af",
-              weight: 1,
-              opacity: 0.2,
-            }}
-          />
-        );
-      })}
 
       {algorithmRoutes.map((route, index) => {
         if (!Array.isArray(route.positions) || route.positions.length < 2) {

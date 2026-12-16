@@ -24,12 +24,8 @@ def favorite():
 
 
 @pytest.mark.parametrize("field,value", [
-    ("age_years", -1), ("age_years", 0), ("age_years", 121),
-    ("age_years", True), ("age_years", 20.5), ("age_years", "25"),
-    ("age_years", []), ("experience_level", "wizard"),
-    ("experience_level", "expert"), ("experience_level", "senior"),
-    ("experience_level", []), ("route_preference", {}),
-    ("route_preference", "unknown"), ("prefer_shelters", "false"),
+    ("experience_level", "wizard"), ("experience_level", []),
+    ("prefer_shelters", "false"),
     ("prefer_shelters", 1), ("prefer_shelters", None),
     ("custom_limits", []), ("custom_limits", {"max_detour_ratio": 2}),
     ("custom_limits", {"max_difficulty": True}),
@@ -47,15 +43,14 @@ def test_invalid_profile_never_reaches_database(auth_app, field, value):
     save.assert_not_called()
 
 
-@pytest.mark.parametrize("age", [None, "", 1, 25, 120])
-def test_valid_profile_is_normalized(auth_app, age):
+def test_profile_ignores_legacy_fields(auth_app):
     client = auth_app[0].test_client()
     csrf = sign_in(client)
     with patch("routes.profile_routes.update_user_profile", return_value={"success": True}) as save:
-        response = client.put("/api/profile", json=dict(age_years=age, experience_level="advanced",
+        response = client.put("/api/profile", json=dict(age_years=25, experience_level="advanced",
             route_preference="najkrótsza", prefer_shelters=True), headers={"X-CSRF-Token": csrf})
     assert response.status_code == 200
-    save.assert_called_once_with(7, None if age == "" else age, "advanced", "najkrótsza", True, None)
+    save.assert_called_once_with(7, "advanced", True, None)
 
 
 @pytest.mark.parametrize("limits", [{}, {"max_elevation_gain_m": 250}])
@@ -68,7 +63,7 @@ def test_profile_passes_custom_limits_to_storage(auth_app, limits):
             headers={"X-CSRF-Token": csrf},
         )
     assert response.status_code == 200
-    save.assert_called_once_with(7, None, "advanced", "", False, limits)
+    save.assert_called_once_with(7, "advanced", False, limits)
 
 
 def test_saved_custom_limits_change_route_recommendation(auth_app, small_context):
@@ -143,7 +138,7 @@ def test_algorithm_failure_does_not_hide_other_routes(auth_app, small_context):
         )
 
     assert response.status_code == 200
-    assert response.json["algorithm_errors"] == {"dijkstra": "Test failure"}
+    assert response.json["algorithm_errors"] == {"dijkstra": "Wewnętrzny błąd algorytmu."}
     routes = {route["algorithm"]: route for route in response.json["routes"]}
     assert set(routes) == {"astar", "greedy", "custom_hikeup"}
     assert all(route["path_ids"] == ["A", "B"] for route in routes.values())
@@ -195,6 +190,7 @@ def test_favorite_preserves_the_selected_algorithm_and_geometry(auth_app, small_
     csrf = sign_in(client)
     data = favorite()
     data["path"]["algorithm"] = "custom_hikeup"
+    data["time_min"] = 999
     with patch("routes.favorite_routes.load_routing_context", return_value=small_context), patch(
         "routes.favorite_routes.add_favorite_route", return_value={"success": True, "favorite_id": 12},
     ) as save:
@@ -205,6 +201,7 @@ def test_favorite_preserves_the_selected_algorithm_and_geometry(auth_app, small_
     assert path["algorithm"] == "custom_hikeup"
     assert path["positions"] == [[49.0, 19], [49.001, 19]]
     assert path["time_min"] == 2.4
+    assert path["time_model_version"] == "naismith-langmuir-steep-descent-v1"
 
 
 @pytest.mark.parametrize("path", ["/api/login", "/api/register"])

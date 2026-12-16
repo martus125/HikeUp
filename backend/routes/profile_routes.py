@@ -1,5 +1,7 @@
+"""Endpointy profilu użytkownika używanego do personalizacji tras."""
+from flask import Blueprint, jsonify, request
+
 from auth import current_user_id, login_required
-from flask import Blueprint, request, jsonify
 from database import get_user_profile, update_user_profile
 from validation import profile_data
 
@@ -20,13 +22,11 @@ def profile_update():
     user_id = current_user_id()
     data = request.get_json() or {}
 
-    age_years, experience_level, route_preference, prefer_shelters, custom_limits = profile_data(data)
+    experience_level, prefer_shelters, custom_limits = profile_data(data)
 
     result = update_user_profile(
         user_id,
-        age_years,
         experience_level,
-        route_preference,
         prefer_shelters,
         custom_limits,
     )

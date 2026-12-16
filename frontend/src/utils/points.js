@@ -46,13 +46,6 @@ export function getPointName(point) {
   return String(point?.name || point?.label || point?.title || point?.id || "");
 }
 
-export function createPointMap(points) {
-  return points.reduce((map, point) => {
-    map[point.id] = point;
-    return map;
-  }, {});
-}
-
 export function getUniqueSortedPoints(points) {
   const uniquePoints = new Map();
 
@@ -129,3 +122,10 @@ export function getCharacteristicRoutePoints(routeNodes) {
 
   return uniquePoints;
 }
+
+export const ROUTE_CRITERION_LABELS = {
+  time: "Czas przejścia",
+  distance: "Dystans",
+  elevation: "Podejścia i dystans",
+  difficulty: "Trudność",
+};

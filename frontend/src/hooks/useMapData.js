@@ -1,9 +1,8 @@
-//pobieranie i trzymanie danych mapy
+// pobieranie punktów wyświetlanych na mapie
 import { useEffect, useState } from "react";
-import { fetchGraph, fetchPoints } from "../api/hikeupApi";
+import { fetchPoints } from "../api/hikeupApi";
 
 export function useMapData() {
-  const [graph, setGraph] = useState({ nodes: [], edges: [] });
   const [searchPoints, setSearchPoints] = useState([]);
   const [loadingGraph, setLoadingGraph] = useState(true);
 
@@ -11,13 +10,7 @@ export function useMapData() {
     async function loadMapData() {
       try {
         setLoadingGraph(true);
-        const [graphData, pointsData] = await Promise.all([
-          fetchGraph(),
-          fetchPoints(),
-        ]);
-
-        setGraph(graphData);
-        setSearchPoints(pointsData);
+        setSearchPoints(await fetchPoints());
       } catch (error) {
         console.error("Błąd pobierania danych mapy:", error);
       } finally {
@@ -28,5 +21,5 @@ export function useMapData() {
     loadMapData();
   }, []);
 
-  return { graph, searchPoints, loadingGraph };
+  return { searchPoints, loadingGraph };
 }

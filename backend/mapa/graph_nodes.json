@@ -7,7 +7,8 @@
       "lat": 49.2421649,
       "lng": 19.7761374,
       "elevation": 1356.0,
-      "nearest_routing_node_id": "node/945988502"
+      "nearest_routing_node_id": "node/945988502",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/353112971",
@@ -16,7 +17,8 @@
       "lat": 49.2380329,
       "lng": 19.8956088,
       "elevation": 1850.0,
-      "nearest_routing_node_id": "node/353112971"
+      "nearest_routing_node_id": "node/353112971",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "relation/8626083",
@@ -25,7 +27,8 @@
       "lat": 49.2326004,
       "lng": 20.014767,
       "elevation": 1624.0,
-      "nearest_routing_node_id": "node/3047874937"
+      "nearest_routing_node_id": "node/3047874937",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/29239539",
@@ -34,7 +37,8 @@
       "lat": 49.1903748,
       "lng": 20.0737773,
       "elevation": 1583.0,
-      "nearest_routing_node_id": "node/4810516922"
+      "nearest_routing_node_id": "node/4810516922",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/9516399111",
@@ -43,7 +47,8 @@
       "lat": 49.2628041,
       "lng": 19.9425542,
       "elevation": 1301.0,
-      "nearest_routing_node_id": "node/132274281"
+      "nearest_routing_node_id": "node/132274281",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/9962071956",
@@ -52,7 +57,8 @@
       "lat": 49.228451,
       "lng": 20.012824,
       "elevation": 1896.0,
-      "nearest_routing_node_id": "node/10032256349"
+      "nearest_routing_node_id": "node/10032256349",
+      "distance_to_trail_m": 11.6
     },
     {
       "id": "node/3503801146",
@@ -61,7 +67,8 @@
       "lat": 49.2271091,
       "lng": 20.0345117,
       "elevation": 2145.0,
-      "nearest_routing_node_id": "node/1200865263"
+      "nearest_routing_node_id": "node/1200865263",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/9034231033",
@@ -70,7 +77,8 @@
       "lat": 49.256552,
       "lng": 19.91715,
       "elevation": 1417.0,
-      "nearest_routing_node_id": "node/10033775181"
+      "nearest_routing_node_id": "node/10033775181",
+      "distance_to_trail_m": 3.0
     },
     {
       "id": "node/9957754030",
@@ -79,7 +87,8 @@
       "lat": 49.2192597,
       "lng": 20.0109489,
       "elevation": 2265.0,
-      "nearest_routing_node_id": "node/8721150877"
+      "nearest_routing_node_id": "node/8721150877",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/803761539",
@@ -88,7 +97,8 @@
       "lat": 49.259029,
       "lng": 20.076519,
       "elevation": 1489.0,
-      "nearest_routing_node_id": "node/6719914740"
+      "nearest_routing_node_id": "node/6719914740",
+      "distance_to_trail_m": 3.3
     },
     {
       "id": "node/2431548650",
@@ -97,7 +107,8 @@
       "lat": 49.2365845,
       "lng": 19.7667787,
       "elevation": 1653.0,
-      "nearest_routing_node_id": "node/2431548650"
+      "nearest_routing_node_id": "node/2431548650",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1125062544",
@@ -106,7 +117,8 @@
       "lat": 49.2321746,
       "lng": 19.8363044,
       "elevation": 1459.0,
-      "nearest_routing_node_id": "node/1125062544"
+      "nearest_routing_node_id": "node/1125062544",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3560916856",
@@ -115,7 +127,8 @@
       "lat": 49.2045773,
       "lng": 19.803641,
       "elevation": 1955.0,
-      "nearest_routing_node_id": "node/8701877712"
+      "nearest_routing_node_id": "node/8701877712",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/355985946",
@@ -124,7 +137,8 @@
       "lat": 49.2288106,
       "lng": 20.0117079,
       "elevation": 1853.0,
-      "nearest_routing_node_id": "node/355985946"
+      "nearest_routing_node_id": "node/355985946",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3552158247",
@@ -133,7 +147,8 @@
       "lat": 49.231801,
       "lng": 19.981561,
       "elevation": 1987.0,
-      "nearest_routing_node_id": "node/7838700731"
+      "nearest_routing_node_id": "node/7838700731",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3075294960",
@@ -142,7 +157,8 @@
       "lat": 49.229588,
       "lng": 19.893207,
       "elevation": 1767.0,
-      "nearest_routing_node_id": "node/797774714"
+      "nearest_routing_node_id": "node/797774714",
+      "distance_to_trail_m": 9.8
     },
     {
       "id": "node/3508700214",
@@ -151,7 +167,8 @@
       "lat": 49.185204,
       "lng": 20.069727,
       "elevation": 2159.0,
-      "nearest_routing_node_id": "node/11373295808"
+      "nearest_routing_node_id": "node/11373295808",
+      "distance_to_trail_m": 20.9
     },
     {
       "id": "node/1295341386",
@@ -160,7 +177,8 @@
       "lat": 49.2462063,
       "lng": 19.9323177,
       "elevation": 1725.0,
-      "nearest_routing_node_id": "node/10033775140"
+      "nearest_routing_node_id": "node/10033775140",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3560695684",
@@ -169,7 +187,8 @@
       "lat": 49.236541,
       "lng": 19.932268,
       "elevation": 2005.0,
-      "nearest_routing_node_id": "node/3750085233"
+      "nearest_routing_node_id": "node/3750085233",
+      "distance_to_trail_m": 2.6
     },
     {
       "id": "node/460928401",
@@ -178,7 +197,8 @@
       "lat": 49.218317,
       "lng": 20.028705,
       "elevation": 2291.0,
-      "nearest_routing_node_id": "node/460928401"
+      "nearest_routing_node_id": "node/460928401",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/460928198",
@@ -187,7 +207,8 @@
       "lat": 49.2195525,
       "lng": 20.025325,
       "elevation": 2126.0,
-      "nearest_routing_node_id": "node/460928198"
+      "nearest_routing_node_id": "node/460928198",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/460928364",
@@ -196,7 +217,8 @@
       "lat": 49.2184851,
       "lng": 20.0279486,
       "elevation": 2211.0,
-      "nearest_routing_node_id": "node/460928364"
+      "nearest_routing_node_id": "node/460928364",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1103563275",
@@ -205,7 +227,8 @@
       "lat": 49.218681,
       "lng": 20.027648,
       "elevation": 2263.0,
-      "nearest_routing_node_id": "node/460928362"
+      "nearest_routing_node_id": "node/460928362",
+      "distance_to_trail_m": 2.0
     },
     {
       "id": "node/1294543842",
@@ -214,7 +237,8 @@
       "lat": 49.205658,
       "lng": 19.807585,
       "elevation": 2002.0,
-      "nearest_routing_node_id": "node/1202079154"
+      "nearest_routing_node_id": "node/1202079154",
+      "distance_to_trail_m": 3.7
     },
     {
       "id": "node/355985949",
@@ -223,7 +247,8 @@
       "lat": 49.225179,
       "lng": 20.014583,
       "elevation": 2155.0,
-      "nearest_routing_node_id": "node/355985949"
+      "nearest_routing_node_id": "node/355985949",
+      "distance_to_trail_m": 0.1
     },
     {
       "id": "node/1295341402",
@@ -232,7 +257,8 @@
       "lat": 49.231665,
       "lng": 19.909492,
       "elevation": 2122.0,
-      "nearest_routing_node_id": "node/7838755408"
+      "nearest_routing_node_id": "node/7838755408",
+      "distance_to_trail_m": 4.7
     },
     {
       "id": "node/2359130653",
@@ -241,7 +267,8 @@
       "lat": 49.263972,
       "lng": 19.806,
       "elevation": 1246.0,
-      "nearest_routing_node_id": "node/13238662650"
+      "nearest_routing_node_id": "node/13238662650",
+      "distance_to_trail_m": 8.4
     },
     {
       "id": "node/1200864424",
@@ -250,7 +277,8 @@
       "lat": 49.228652,
       "lng": 20.0472782,
       "elevation": 2112.0,
-      "nearest_routing_node_id": "node/1200864424"
+      "nearest_routing_node_id": "node/1200864424",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1853564156",
@@ -259,7 +287,18 @@
       "lat": 49.2689953,
       "lng": 19.9814733,
       "elevation": 1015.0,
-      "nearest_routing_node_id": "node/1853564156"
+      "nearest_routing_node_id": "node/1853564156",
+      "distance_to_trail_m": 0.0
+    },
+    {
+      "id": "node/8428929288",
+      "name": "Palenica Białczańska",
+      "type": "trailhead",
+      "lat": 49.2549401,
+      "lng": 20.1029609,
+      "elevation": 988.0,
+      "nearest_routing_node_id": "node/308928907",
+      "distance_to_trail_m": 26.3
     },
     {
       "id": "node/496805360",
@@ -268,7 +307,8 @@
       "lat": 49.23583,
       "lng": 19.919223,
       "elevation": 2096.0,
-      "nearest_routing_node_id": "node/3699934544"
+      "nearest_routing_node_id": "node/3699934544",
+      "distance_to_trail_m": 10.5
     },
     {
       "id": "node/460928032",
@@ -277,7 +317,8 @@
       "lat": 49.218922,
       "lng": 20.020038,
       "elevation": 2226.0,
-      "nearest_routing_node_id": "node/460928032"
+      "nearest_routing_node_id": "node/460928032",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3560285056",
@@ -286,7 +327,8 @@
       "lat": 49.229934,
       "lng": 20.011406,
       "elevation": 1866.0,
-      "nearest_routing_node_id": "node/355986191"
+      "nearest_routing_node_id": "node/355986191",
+      "distance_to_trail_m": 4.1
     },
     {
       "id": "node/615589481",
@@ -295,7 +337,8 @@
       "lat": 49.1836014,
       "lng": 20.065307,
       "elevation": 2307.0,
-      "nearest_routing_node_id": "node/9952876827"
+      "nearest_routing_node_id": "node/9952876827",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/27952583",
@@ -304,7 +347,8 @@
       "lat": 49.2011817,
       "lng": 20.0708321,
       "elevation": 1395.0,
-      "nearest_routing_node_id": "node/1779865005"
+      "nearest_routing_node_id": "node/1779865005",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/358407058",
@@ -313,7 +357,8 @@
       "lat": 49.2433037,
       "lng": 20.0073022,
       "elevation": 1500.0,
-      "nearest_routing_node_id": "node/10773670952"
+      "nearest_routing_node_id": "node/10773670952",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/2597044867",
@@ -322,7 +367,8 @@
       "lat": 49.2346015,
       "lng": 20.0875982,
       "elevation": 1158.0,
-      "nearest_routing_node_id": "node/991638839"
+      "nearest_routing_node_id": "node/991638839",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1103336843",
@@ -331,7 +377,8 @@
       "lat": 49.276431,
       "lng": 19.989459,
       "elevation": 1205.7,
-      "nearest_routing_node_id": "node/7925085982"
+      "nearest_routing_node_id": "node/7925085982",
+      "distance_to_trail_m": 12.4
     },
     {
       "id": "node/1103336431",
@@ -340,7 +387,8 @@
       "lat": 49.2729371,
       "lng": 19.9914478,
       "elevation": 1102.8,
-      "nearest_routing_node_id": "node/1103336431"
+      "nearest_routing_node_id": "node/1103336431",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3503795970",
@@ -349,7 +397,8 @@
       "lat": 49.227333,
       "lng": 20.035759,
       "elevation": 2177.0,
-      "nearest_routing_node_id": "node/8709973226"
+      "nearest_routing_node_id": "node/8709973226",
+      "distance_to_trail_m": 13.4
     },
     {
       "id": "node/9032605697",
@@ -358,7 +407,8 @@
       "lat": 49.2272002,
       "lng": 20.0351232,
       "elevation": 2096.0,
-      "nearest_routing_node_id": "node/1200864855"
+      "nearest_routing_node_id": "node/1200864855",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3571383993",
@@ -367,7 +417,8 @@
       "lat": 49.2157361,
       "lng": 19.8343153,
       "elevation": 1795.0,
-      "nearest_routing_node_id": "node/7804655479"
+      "nearest_routing_node_id": "node/7804655479",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1294577934",
@@ -376,7 +427,8 @@
       "lat": 49.219046,
       "lng": 19.832949,
       "elevation": 1854.0,
-      "nearest_routing_node_id": "node/5882321867"
+      "nearest_routing_node_id": "node/5882321867",
+      "distance_to_trail_m": 1.9
     },
     {
       "id": "node/1878512558",
@@ -385,7 +437,8 @@
       "lat": 49.225701,
       "lng": 20.032735,
       "elevation": 2234.0,
-      "nearest_routing_node_id": "node/460951730"
+      "nearest_routing_node_id": "node/460951730",
+      "distance_to_trail_m": 4.6
     },
     {
       "id": "node/321624794",
@@ -394,7 +447,8 @@
       "lat": 49.234321,
       "lng": 20.0872835,
       "elevation": 1128.0,
-      "nearest_routing_node_id": "node/11134971931"
+      "nearest_routing_node_id": "node/11134971931",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3633357479",
@@ -403,7 +457,8 @@
       "lat": 49.254924,
       "lng": 20.0032225,
       "elevation": 1499.0,
-      "nearest_routing_node_id": "node/5100098610"
+      "nearest_routing_node_id": "node/5100098610",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3503789861",
@@ -412,7 +467,8 @@
       "lat": 49.2272878,
       "lng": 20.0383928,
       "elevation": 2105.0,
-      "nearest_routing_node_id": "node/1200863936"
+      "nearest_routing_node_id": "node/1200863936",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3558357900",
@@ -421,7 +477,8 @@
       "lat": 49.2343914,
       "lng": 19.9389169,
       "elevation": 1863.0,
-      "nearest_routing_node_id": "node/8721958417"
+      "nearest_routing_node_id": "node/8721958417",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3600497907",
@@ -430,7 +487,8 @@
       "lat": 49.2593241,
       "lng": 19.9159679,
       "elevation": 1311.0,
-      "nearest_routing_node_id": "node/937967043"
+      "nearest_routing_node_id": "node/937967043",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/946080669",
@@ -439,7 +497,8 @@
       "lat": 49.215958,
       "lng": 19.758462,
       "elevation": 1879.0,
-      "nearest_routing_node_id": "node/244892804"
+      "nearest_routing_node_id": "node/244892804",
+      "distance_to_trail_m": 4.4
     },
     {
       "id": "node/4366169405",
@@ -448,7 +507,8 @@
       "lat": 49.179576,
       "lng": 20.088108,
       "elevation": 2499.0,
-      "nearest_routing_node_id": "node/1778569991"
+      "nearest_routing_node_id": "node/1778569991",
+      "distance_to_trail_m": 0.1
     },
     {
       "id": "way/184188834",
@@ -457,7 +517,8 @@
       "lat": 49.2497961,
       "lng": 19.9518964,
       "elevation": 1389.0,
-      "nearest_routing_node_id": "node/2488594938"
+      "nearest_routing_node_id": "node/2488594938",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/300719423",
@@ -466,7 +527,8 @@
       "lat": 49.2015185,
       "lng": 20.0709401,
       "elevation": 1399.0,
-      "nearest_routing_node_id": "node/3048258309"
+      "nearest_routing_node_id": "node/3048258309",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/241024507",
@@ -475,7 +537,8 @@
       "lat": 49.228845,
       "lng": 19.8590063,
       "elevation": 1105.0,
-      "nearest_routing_node_id": "node/2487026133"
+      "nearest_routing_node_id": "node/2487026133",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/303740443",
@@ -484,7 +547,8 @@
       "lat": 49.2365213,
       "lng": 19.7885348,
       "elevation": 1176.0,
-      "nearest_routing_node_id": "node/9216911337"
+      "nearest_routing_node_id": "node/9216911337",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/250746663",
@@ -493,7 +557,8 @@
       "lat": 49.2134955,
       "lng": 20.0486326,
       "elevation": 1670.0,
-      "nearest_routing_node_id": "node/2571257187"
+      "nearest_routing_node_id": "node/2571257187",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/253824570",
@@ -502,7 +567,8 @@
       "lat": 49.2336378,
       "lng": 20.0956232,
       "elevation": 1048.0,
-      "nearest_routing_node_id": "node/2597128716"
+      "nearest_routing_node_id": "node/2597128716",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/469733583",
@@ -511,7 +577,8 @@
       "lat": 49.264899,
       "lng": 19.941001,
       "elevation": 1378.0,
-      "nearest_routing_node_id": "node/132274279"
+      "nearest_routing_node_id": "node/132274279",
+      "distance_to_trail_m": 53.3
     },
     {
       "id": "node/3503513134",
@@ -520,7 +587,8 @@
       "lat": 49.2140196,
       "lng": 20.0440391,
       "elevation": 1616.0,
-      "nearest_routing_node_id": "node/4262890322"
+      "nearest_routing_node_id": "node/4262890322",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1333271083",
@@ -529,7 +597,8 @@
       "lat": 49.2593548,
       "lng": 19.9303018,
       "elevation": 1153.0,
-      "nearest_routing_node_id": "node/2097797498"
+      "nearest_routing_node_id": "node/2097797498",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3571365293",
@@ -538,7 +607,8 @@
       "lat": 49.205003,
       "lng": 19.8332919,
       "elevation": 1812.0,
-      "nearest_routing_node_id": "node/1202227723"
+      "nearest_routing_node_id": "node/1202227723",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1294577864",
@@ -547,7 +617,8 @@
       "lat": 49.201654,
       "lng": 19.829543,
       "elevation": 1965.0,
-      "nearest_routing_node_id": "node/5882233868"
+      "nearest_routing_node_id": "node/5882233868",
+      "distance_to_trail_m": 1.9
     },
     {
       "id": "node/3504634616",
@@ -556,7 +627,8 @@
       "lat": 49.2222629,
       "lng": 19.9992532,
       "elevation": 2071.0,
-      "nearest_routing_node_id": "node/3653329333"
+      "nearest_routing_node_id": "node/3653329333",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1496151182",
@@ -565,7 +637,8 @@
       "lat": 49.226945,
       "lng": 20.033293,
       "elevation": 2228.0,
-      "nearest_routing_node_id": "node/460951756"
+      "nearest_routing_node_id": "node/460951756",
+      "distance_to_trail_m": 4.6
     },
     {
       "id": "node/9445410550",
@@ -574,7 +647,8 @@
       "lat": 49.2637982,
       "lng": 19.9937858,
       "elevation": 1286.0,
-      "nearest_routing_node_id": "node/5871741887"
+      "nearest_routing_node_id": "node/5871741887",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/171648212",
@@ -583,7 +657,8 @@
       "lat": 49.22246,
       "lng": 19.8644336,
       "elevation": 1226.0,
-      "nearest_routing_node_id": "node/1943389694"
+      "nearest_routing_node_id": "node/1943389694",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "way/300719425",
@@ -592,7 +667,8 @@
       "lat": 49.2019347,
       "lng": 20.070583,
       "elevation": 1399.0,
-      "nearest_routing_node_id": "node/991639164"
+      "nearest_routing_node_id": "node/991639164",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3571391593",
@@ -601,7 +677,8 @@
       "lat": 49.222113,
       "lng": 19.833634,
       "elevation": 1832.0,
-      "nearest_routing_node_id": "node/1202079466"
+      "nearest_routing_node_id": "node/1202079466",
+      "distance_to_trail_m": 7.5
     },
     {
       "id": "node/11189254686",
@@ -610,7 +687,8 @@
       "lat": 49.1978572,
       "lng": 20.0421994,
       "elevation": 2110.0,
-      "nearest_routing_node_id": "node/384075808"
+      "nearest_routing_node_id": "node/384075808",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/452477062",
@@ -619,7 +697,8 @@
       "lat": 49.197291,
       "lng": 20.040106,
       "elevation": 2172.1,
-      "nearest_routing_node_id": "node/452477062"
+      "nearest_routing_node_id": "node/452477062",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3560322431",
@@ -628,7 +707,8 @@
       "lat": 49.229281,
       "lng": 20.011508,
       "elevation": 1835.0,
-      "nearest_routing_node_id": "node/2570573563"
+      "nearest_routing_node_id": "node/2570573563",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1294543814",
@@ -637,7 +717,8 @@
       "lat": 49.219104,
       "lng": 19.803726,
       "elevation": 1758.0,
-      "nearest_routing_node_id": "node/3079625614"
+      "nearest_routing_node_id": "node/3079625614",
+      "distance_to_trail_m": 3.3
     },
     {
       "id": "node/2008611051",
@@ -646,7 +727,8 @@
       "lat": 49.256334,
       "lng": 19.878431,
       "elevation": 1203.0,
-      "nearest_routing_node_id": "node/1200756058"
+      "nearest_routing_node_id": "node/1200756058",
+      "distance_to_trail_m": 10.8
     },
     {
       "id": "node/9032592432",
@@ -655,7 +737,8 @@
       "lat": 49.2553546,
       "lng": 20.0659999,
       "elevation": 1418.0,
-      "nearest_routing_node_id": "node/6719914706"
+      "nearest_routing_node_id": "node/6719914706",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1295278143",
@@ -664,7 +747,8 @@
       "lat": 49.250954,
       "lng": 19.934102,
       "elevation": 1894.5,
-      "nearest_routing_node_id": "node/4810477703"
+      "nearest_routing_node_id": "node/4810477703",
+      "distance_to_trail_m": 5.8
     },
     {
       "id": "node/2098613390",
@@ -673,7 +757,8 @@
       "lat": 49.271655,
       "lng": 20.016304,
       "elevation": 1328.0,
-      "nearest_routing_node_id": "node/5671991137"
+      "nearest_routing_node_id": "node/5671991137",
+      "distance_to_trail_m": 3.5
     },
     {
       "id": "node/3344854169",
@@ -682,7 +767,8 @@
       "lat": 49.191758,
       "lng": 20.0449941,
       "elevation": 2022.0,
-      "nearest_routing_node_id": "node/3344854169"
+      "nearest_routing_node_id": "node/3344854169",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3600484614",
@@ -691,7 +777,8 @@
       "lat": 49.2488626,
       "lng": 19.9337416,
       "elevation": 1765.0,
-      "nearest_routing_node_id": "node/3737047600"
+      "nearest_routing_node_id": "node/3737047600",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3571409793",
@@ -700,7 +787,8 @@
       "lat": 49.2203774,
       "lng": 19.8335449,
       "elevation": 1825.0,
-      "nearest_routing_node_id": "node/8699211847"
+      "nearest_routing_node_id": "node/8699211847",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/9957754072",
@@ -709,7 +797,8 @@
       "lat": 49.2269885,
       "lng": 19.9893498,
       "elevation": 1965.0,
-      "nearest_routing_node_id": "node/295648990"
+      "nearest_routing_node_id": "node/295648990",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1496151183",
@@ -718,7 +807,8 @@
       "lat": 49.22477,
       "lng": 20.032569,
       "elevation": 2240.0,
-      "nearest_routing_node_id": "node/460951721"
+      "nearest_routing_node_id": "node/460951721",
+      "distance_to_trail_m": 17.0
     },
     {
       "id": "node/1295379318",
@@ -727,7 +817,8 @@
       "lat": 49.212959,
       "lng": 19.835383,
       "elevation": 1867.0,
-      "nearest_routing_node_id": "node/5882322106"
+      "nearest_routing_node_id": "node/5882322106",
+      "distance_to_trail_m": 2.4
     },
     {
       "id": "node/5210691505",
@@ -736,7 +827,8 @@
       "lat": 49.2560701,
       "lng": 19.85884,
       "elevation": 1128.0,
-      "nearest_routing_node_id": "node/5210691505"
+      "nearest_routing_node_id": "node/5210691505",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/460927985",
@@ -745,7 +837,8 @@
       "lat": 49.2190881,
       "lng": 20.016392,
       "elevation": 2159.0,
-      "nearest_routing_node_id": "node/460927985"
+      "nearest_routing_node_id": "node/460927985",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/460928124",
@@ -754,7 +847,8 @@
       "lat": 49.2196608,
       "lng": 20.0230391,
       "elevation": 2123.0,
-      "nearest_routing_node_id": "node/460928132"
+      "nearest_routing_node_id": "node/460928132",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/1103562966",
@@ -763,7 +857,8 @@
       "lat": 49.218927,
       "lng": 20.02034,
       "elevation": 2161.0,
-      "nearest_routing_node_id": "node/8709973240"
+      "nearest_routing_node_id": "node/8709973240",
+      "distance_to_trail_m": 11.6
     },
     {
       "id": "node/3560954589",
@@ -772,7 +867,8 @@
       "lat": 49.2332696,
       "lng": 19.7671267,
       "elevation": 1602.0,
-      "nearest_routing_node_id": "node/4975670750"
+      "nearest_routing_node_id": "node/4975670750",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/3343362920",
@@ -781,7 +877,8 @@
       "lat": 49.219421,
       "lng": 20.009306,
       "elevation": 2302.0,
-      "nearest_routing_node_id": "node/3343362920"
+      "nearest_routing_node_id": "node/3343362920",
+      "distance_to_trail_m": 0.0
     },
     {
       "id": "node/8757470163",
@@ -790,7 +887,8 @@
       "lat": 49.214358,
       "lng": 20.058847,
       "elevation": 1875.0,
-      "nearest_routing_node_id": "node/1908708910"
+      "nearest_routing_node_id": "node/1908708910",
+      "distance_to_trail_m": 7.4
     },
     {
       "id": "node/8757470162",
@@ -799,7 +897,8 @@
       "lat": 49.216171,
       "lng": 20.0574651,
       "elevation": 1755.0,
-      "nearest_routing_node_id": "node/8727840733"
+      "nearest_routing_node_id": "node/8727840733",
+      "distance_to_trail_m": 0.0
     }
   ]
 }

@@ -35,7 +35,7 @@ ELEVATION_MODEL_RESOLUTION_M = 90.0
 SLOPE_WINDOW_M = ELEVATION_MODEL_RESOLUTION_M * 2.0
 MAX_PLAUSIBLE_SLOPE_PERCENT = 100.0
 SLOPE_METHOD = "centered_180m_window_along_osm_way"
-SLOPE_CALCULATION_VERSION = 2
+SLOPE_CALCULATION_VERSION = 3
 
 
 def as_number(value, default=None):
@@ -215,17 +215,15 @@ def _window_bounds(midpoint_m, total_distance_m):
     if total_distance_m < SLOPE_WINDOW_M:
         return 0.0, total_distance_m, SLOPE_WINDOW_M
 
+    # Okno jest ustawiane wprost i przesuwane tylko na końcach drogi. Wcześniejsze
+    # sprawdzanie długości okna (right - left < 180) zawodziło przy błędzie
+    # zaokrąglenia i przenosiło okno poza odcinek, dając np. 96% nachylenia.
     half_window = SLOPE_WINDOW_M / 2.0
-    left = max(0.0, midpoint_m - half_window)
-    right = min(total_distance_m, midpoint_m + half_window)
-
-    if right - left < SLOPE_WINDOW_M:
-        if left <= 0:
-            right = SLOPE_WINDOW_M
-        else:
-            left = total_distance_m - SLOPE_WINDOW_M
-
-    return left, right, right - left
+    left = min(
+        max(0.0, midpoint_m - half_window),
+        total_distance_m - SLOPE_WINDOW_M,
+    )
+    return left, left + SLOPE_WINDOW_M, SLOPE_WINDOW_M
 
 
 def _process_run(run, statistics):

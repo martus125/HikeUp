@@ -1,6 +1,6 @@
 import math
 
-from algorithms.weights import DEFAULT_FLAT_SPEED_KMH, edge_weight, validate_criterion
+from algorithms.weights import DEFAULT_FLAT_SPEED_KMH, validate_criterion
 
 
 def haversine_km(first_node, second_node):
@@ -81,13 +81,13 @@ def prepare_astar_heuristic(graph, nodes_by_id):
 
     for source, neighbors in graph.items():
         for neighbor in neighbors:
-            target = neighbor["node"]
+            target = neighbor.node
             distance = _great_circle_km(vectors[source], vectors[target])
             if distance == 0:
                 continue
             upper_distance = distance + ASTAR_DISTANCE_MARGIN_KM
             for criterion, scale in scales.items():
-                cost = edge_weight(neighbor["edge"], criterion)
+                cost = getattr(neighbor, criterion)
                 scales[criterion] = min(scale, cost / upper_distance)
 
     return vectors, {

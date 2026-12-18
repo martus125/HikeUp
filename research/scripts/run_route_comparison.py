@@ -64,7 +64,7 @@ def route_geometry(ctx, path, criterion, raw_cost):
     points = [node_coordinate(ctx.nodes_by_id[path[0]])]
     weights = []
     for source, target in zip(path, path[1:]):
-        legal = [entry["edge"] for entry in ctx.graph[source] if entry["node"] == target]
+        legal = [entry.edge for entry in ctx.graph[source] if entry.node == target]
         if len(legal) != 1:
             raise ValueError(f"Niejednoznaczny lub niedostępny łuk {source} → {target}")
         edge = ctx.edges_by_nodes[source, target]

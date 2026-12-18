@@ -6,7 +6,7 @@ from algorithms.access import difficulty_is_known
 from algorithms import weights
 from algorithms.heuristics import build_node_map
 from algorithms.common import (
-    SHELTER_TYPES, SearchMetrics, build_algorithm_result, build_edge_map,
+    SHELTER_TYPES, SearchMetrics, arc_weight_getter, build_algorithm_result, build_edge_map,
     build_graph, calculate_route_totals,
     make_directional_edge, reconstruct_path, round_route_totals,
 )
@@ -29,8 +29,15 @@ def _path_cost(path, edge_lookup, criterion):
     )
 
 
-def _search_graph(graph, start, end, weight_function, metrics, edge_allowed=None):
-    """Przeszukiwanie jednokosztowe do wybranego celu."""
+def _search_graph(graph, start, targets, weight_function, metrics, edge_allowed=None):
+    """Przeszukiwanie jednokosztowe, kończone po osiągnięciu wszystkich celów.
+
+    Dla jednego celu działa jak zwykła Dijkstra. Przy kilku celach przebieg do
+    momentu zdjęcia każdego z nich z kolejki jest taki sam jak w osobnym
+    wyszukiwaniu, a koszty łuków są nieujemne, więc ścieżki do celów są
+    identyczne jak przy wyszukiwaniu każdego celu osobno.
+    """
+    remaining = set(targets)
     scores, previous = {start: 0.0}, {start: None}
     queue = [(0.0, start)]
     metrics.queue_pushes += 1
@@ -39,14 +46,16 @@ def _search_graph(graph, start, end, weight_function, metrics, edge_allowed=None
         if score > scores.get(current, float("inf")):
             continue
         metrics.visited_nodes += 1
-        if current == end:
-            break
-        for neighbor_data in graph.get(current, []):
+        if current in remaining:
+            remaining.discard(current)
+            if not remaining:
+                break
+        for arc in graph.get(current, []):
             metrics.analyzed_edges += 1
-            neighbor, edge = neighbor_data["node"], neighbor_data["edge"]
-            if edge_allowed is not None and not edge_allowed(edge):
+            neighbor = arc.node
+            if edge_allowed is not None and not edge_allowed(arc.edge):
                 continue
-            new_score = score + weight_function(edge, neighbor)
+            new_score = score + weight_function(arc)
             if new_score >= scores.get(neighbor, float("inf")):
                 continue
             scores[neighbor], previous[neighbor] = new_score, current
@@ -66,10 +75,21 @@ def _build_profile_edge_filter(limits):
         limits.get("max_reasonable_slope_percent"), MAX_REASONABLE_SLOPE_PERCENT,
     )
 
-    def allowed(edge):
+    def check(edge):
         difficulty = max(1.0, as_number(edge.get("difficulty"), 1))
         slope = min(get_slope_percent(edge), reasonable_slope)
         return (not difficulty_is_known(edge) or difficulty <= difficulty_limit) and slope <= slope_limit
+
+    # Ten sam filtr sprawdza odcinek w kilku wyszukiwaniach jednego zapytania,
+    # więc wynik jest zapamiętywany. Pamięć znika razem z filtrem po zapytaniu.
+    decisions = {}
+
+    def allowed(edge):
+        key = id(edge)
+        decision = decisions.get(key)
+        if decision is None:
+            decision = decisions[key] = check(edge)
+        return decision
 
     return allowed
 
@@ -317,29 +337,44 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
 
     limits = {**get_limits("intermediate"), **(user_limits or {})}
 
-    def search(selected_criterion, constrained=False, profile_weight=False,
-               route_start=start, route_end=end, allowed_edges=None, weight_override=None):
+    def search_many(selected_criterion, route_start, route_ends, allowed_edges=None,
+                    constrained=False, profile_weight=False, weight_override=None):
+        """Jedno wyszukiwanie z ``route_start`` do wszystkich ``route_ends``."""
         search_start = perf_counter_ns()
         if weight_override is not None:
             weight = weight_override
         elif profile_weight:
-            weight = lambda edge, neighbor: custom_hikeup_edge_weight(
-                edge, selected_criterion, limits,
+            weight = lambda arc: custom_hikeup_edge_weight(
+                arc.edge, selected_criterion, limits,
             )
         else:
-            weight = lambda edge, neighbor: edge_weight(edge, selected_criterion)
+            weight = arc_weight_getter(selected_criterion)
         allowed = allowed_edges
         if allowed is None and constrained:
             allowed = edge_filter
         scores, previous = _search_graph(
-            graph, route_start, route_end, weight, metrics,
+            graph, route_start, route_ends, weight, metrics,
             edge_allowed=allowed,
         )
-        path = reconstruct_path(previous, route_end) if route_end in scores else None
+        found = {
+            route_end: (reconstruct_path(previous, route_end), scores[route_end])
+            for route_end in route_ends if route_end in scores
+        }
         metrics.search_time_ns += perf_counter_ns() - search_start
         stats["internal_searches"] += 1
-        stats["internal_searches_succeeded" if path else "internal_searches_failed"] += 1
-        return path, scores.get(route_end)
+        # Wyszukiwanie do kilku celów jest udane tylko wtedy, gdy dotarło do każdego.
+        succeeded = len(found) == len(set(route_ends))
+        stats["internal_searches_succeeded" if succeeded else "internal_searches_failed"] += 1
+        return found
+
+    def search(selected_criterion, constrained=False, profile_weight=False,
+               route_start=start, route_end=end, allowed_edges=None, weight_override=None):
+        found = search_many(
+            selected_criterion, route_start, (route_end,), allowed_edges=allowed_edges,
+            constrained=constrained, profile_weight=profile_weight,
+            weight_override=weight_override,
+        )
+        return found.get(route_end, (None, None))
 
     def totals_for(path):
         key = tuple(path)
@@ -411,8 +446,8 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         if path:
             candidate_paths.append((f"profile_constrained_{selected_criterion}", path))
     if limits.get("max_elevation_loss_m") is not None:
-        path, _ = search(criterion, constrained=True, weight_override=lambda edge, _: (
-            max(0.0, as_number(edge.get("elevation_loss_m")))
+        path, _ = search(criterion, constrained=True, weight_override=lambda arc: (
+            max(0.0, as_number(arc.edge.get("elevation_loss_m")))
         ))
         if path:
             candidate_paths.append(("profile_constrained_descent", path))
@@ -481,17 +516,25 @@ def calculate_route(nodes, edges, start, end, criterion="time", user_limits=None
         })
         shelter_options = []
         shelter_reason = "no_shelter_variant_within_limits"
+        # Odcinki start -> schronisko dla wszystkich schronisk z jednego
+        # wyszukiwania; dają te same ścieżki co osobne wyszukiwania.
+        other_shelters = [shelter_id for shelter_id in sorted(shelter_ids)
+                          if shelter_id not in standard["path"]]
+        first_legs = (search_many(criterion, start, other_shelters,
+                                  allowed_edges=shelter_edge_filter)
+                      if other_shelters else {})
         for shelter_id in sorted(shelter_ids):
             if shelter_id in standard["path"]:
                 if individual_limits_allow_candidate(standard["evaluation"]):
                     shelter_options.append(standard)
                 continue
             stats["shelter_attempts"] += 1
-            first, _ = search(criterion, allowed_edges=shelter_edge_filter,
-                              route_start=start, route_end=shelter_id)
+            first, _ = first_legs.get(shelter_id, (None, None))
+            if not first:
+                continue
             second, _ = search(criterion, allowed_edges=shelter_edge_filter,
                                route_start=shelter_id, route_end=end)
-            if not first or not second:
+            if not second:
                 continue
             path = first + second[1:]
             totals = totals_for(path)

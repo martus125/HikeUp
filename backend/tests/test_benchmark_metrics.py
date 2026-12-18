@@ -72,8 +72,10 @@ def test_custom_counts_failed_search_and_rejected_shelter_candidate():
     limits = apply_shelter_preference(get_limits("intermediate"), True)
     result = run(custom, ctx, "A", "T", user_limits=limits)
     metrics = result["metrics"]
-    assert metrics["internal_searches"] == 10
-    assert metrics["internal_searches_succeeded"] == 9
+    # 6 searches for the standard candidates, one search from A to both shelters
+    # (H is unreachable, so it counts as failed) and J -> T. H gets no second leg.
+    assert metrics["internal_searches"] == 8
+    assert metrics["internal_searches_succeeded"] == 7
     assert metrics["internal_searches_failed"] == 1
     assert metrics["shelter_attempts"] == 2
     assert (metrics["candidates_generated"], metrics["candidates_unique"],
@@ -127,7 +129,7 @@ def test_raw_directional_totals_and_opt_in_collector(module):
     assert raw["elevation_loss_m"] == 3.12
     assert raw["max_slope_percent"] == pytest.approx(3.456)
     assert raw["average_slope_percent"] == pytest.approx(3.456)
-    assert raw["route_weight"] == edge_weight(ctx.graph["A"][0]["edge"], "distance")
+    assert raw["route_weight"] == edge_weight(ctx.graph["A"][0].edge, "distance")
     assert raw["unknown_difficulty_percent"] == 100
 
 

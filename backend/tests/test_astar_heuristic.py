@@ -34,7 +34,7 @@ def estimate(context, current, goal, criterion):
 
 def path_cost(context, path, criterion):
     return sum(
-        edge_weight(next(arc["edge"] for arc in context.graph[u] if arc["node"] == v), criterion)
+        edge_weight(next(arc.edge for arc in context.graph[u] if arc.node == v), criterion)
         for u, v in zip(path, path[1:])
     )
 
@@ -91,8 +91,8 @@ def test_consistency_for_all_arcs_and_goals(rounded_graph, criterion):
             if criterion in {"elevation", "difficulty"}:
                 assert h == 0
             for entry in neighbors:
-                weight = edge_weight(entry["edge"], criterion)
-                assert h <= weight + estimate(context, entry["node"], goal, criterion)
+                weight = edge_weight(entry.edge, criterion)
+                assert h <= weight + estimate(context, entry.node, goal, criterion)
 
 
 @pytest.mark.parametrize("bad_node", [None, {"id": "B"}, node("B", math.nan), node("B", 181)])

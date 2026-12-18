@@ -3,13 +3,14 @@ from time import perf_counter_ns
 
 from algorithms.common import (
     SearchMetrics,
+    arc_weight_getter,
     build_algorithm_result,
     build_graph,
     reconstruct_path,
     calculate_route_totals,
     round_route_totals,
 )
-from algorithms.weights import edge_weight, validate_criterion
+from algorithms.weights import validate_criterion
 from algorithms.heuristics import build_node_map, greedy_heuristic
 
 
@@ -67,6 +68,7 @@ def calculate_route(
         return None
 
     visited = set()
+    weight_of = arc_weight_getter(criterion)
 
     previous = {
         start: None
@@ -97,21 +99,17 @@ def calculate_route(
         if current_node == end:
             break
 
-        for neighbor_data in graph[current_node]:
+        for arc in graph[current_node]:
             metrics.analyzed_edges += 1
 
-            neighbor = neighbor_data["node"]
-            edge = neighbor_data["edge"]
+            neighbor = arc.node
 
             if neighbor in visited:
                 continue
 
             if neighbor not in previous:
                 previous[neighbor] = current_node
-                cost_so_far[neighbor] = cost_so_far[current_node] + edge_weight(
-                    edge,
-                    criterion,
-                )
+                cost_so_far[neighbor] = cost_so_far[current_node] + weight_of(arc)
 
                 priority = greedy_heuristic(neighbor, end, nodes_by_id)
 

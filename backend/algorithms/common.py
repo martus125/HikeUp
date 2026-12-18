@@ -1,5 +1,6 @@
 import math
 from dataclasses import asdict, dataclass
+from operator import attrgetter
 from time import perf_counter_ns
 
 from algorithms.access import (
@@ -11,6 +12,7 @@ from algorithms.weights import (
     edge_weight,
     estimate_hiking_time_minutes,
     get_slope_percent,
+    validate_criterion,
 )
 from models.experience_config import SHELTER_PREFERENCE_RADIUS_M
 
@@ -121,6 +123,38 @@ def make_directional_edge(edge, start, end):
     return directional_edge
 
 
+# Kryteria, których koszt zależy tylko od danych odcinka. Koszt trudności
+# zależy też od kosztu nieznanej skali SAC, który badanie zmienia w trakcie
+# działania programu, więc jest liczony przy każdym przejściu.
+PRECOMPUTED_CRITERIA = ("time", "distance", "elevation")
+
+
+class GraphArc:
+    """Skierowany łuk grafu z kosztami policzonymi raz, przy budowie grafu.
+
+    Wartości są wynikiem tej samej funkcji ``edge_weight``, której algorytmy
+    używały przy każdym przejściu, więc trasy i koszty się nie zmieniają.
+    Obiekt ze ``__slots__`` zajmuje mniej pamięci niż słownik.
+    """
+
+    __slots__ = ("node", "edge", "time", "distance", "elevation")
+
+    def __init__(self, node, edge):
+        self.node = node
+        self.edge = edge
+        self.time = edge_weight(edge, "time")
+        self.distance = edge_weight(edge, "distance")
+        self.elevation = edge_weight(edge, "elevation")
+
+
+def arc_weight_getter(criterion):
+    """Zwraca funkcję ``łuk -> koszt`` dla kryterium (sprawdza je raz)."""
+    validate_criterion(criterion)
+    if criterion in PRECOMPUTED_CRITERIA:
+        return attrgetter(criterion)
+    return lambda arc: edge_weight(arc.edge, criterion)
+
+
 def build_graph(edges):
     """Build the directed pedestrian graph using the shared access policy."""
     graph = {}
@@ -136,7 +170,7 @@ def build_graph(edges):
             # Kierunek zgodny z zapisem zwykle daje identyczną kopię; wtedy
             # łuk wskazuje na oryginał, co przy ~190 tys. odcinków oszczędza
             # znaczną część pamięci serwera.
-            graph[source].append({"node": target, "edge": edge if directional == edge else directional})
+            graph[source].append(GraphArc(target, edge if directional == edge else directional))
     return graph
 
 
@@ -149,8 +183,8 @@ def main_network_node_ids(graph):
     neighbours = {node: set() for node in graph}
     for source, arcs in graph.items():
         for arc in arcs:
-            neighbours[source].add(arc["node"])
-            neighbours.setdefault(arc["node"], set()).add(source)
+            neighbours[source].add(arc.node)
+            neighbours.setdefault(arc.node, set()).add(source)
 
     seen, largest = set(), set()
     for start in neighbours:

@@ -67,7 +67,7 @@ class DirectionalElevationTests(unittest.TestCase):
 
     def test_reverse_graph_uses_directional_elevation(self):
         graph = build_graph([EDGE])
-        reverse_edge = graph["upper"][0]["edge"]
+        reverse_edge = graph["upper"][0].edge
 
         self.assertEqual(reverse_edge["elevation_gain_m"], 0)
         self.assertEqual(reverse_edge["elevation_loss_m"], 120)

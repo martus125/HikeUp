@@ -3,13 +3,14 @@ from time import perf_counter_ns
 
 from algorithms.common import (
     SearchMetrics,
+    arc_weight_getter,
     build_algorithm_result,
     build_graph,
     reconstruct_path,
     calculate_route_totals,
     round_route_totals,
 )
-from algorithms.weights import edge_weight, validate_criterion
+from algorithms.weights import validate_criterion
 
 
 def calculate_route(
@@ -58,6 +59,7 @@ def calculate_route(
         return None
 
     infinity = float("inf")
+    weight_of = arc_weight_getter(criterion)
     distances = {start: 0}
     previous = {start: None}
     queue = [(0, start)]
@@ -74,13 +76,11 @@ def calculate_route(
         if current_node == end:
             break
 
-        for neighbor_data in graph[current_node]:
+        for arc in graph[current_node]:
             metrics.analyzed_edges += 1
 
-            neighbor = neighbor_data["node"]
-            edge = neighbor_data["edge"]
-
-            new_distance = current_distance + edge_weight(edge, criterion)
+            neighbor = arc.node
+            new_distance = current_distance + weight_of(arc)
 
             if new_distance < distances.get(neighbor, infinity):
                 distances[neighbor] = new_distance

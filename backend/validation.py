@@ -129,6 +129,6 @@ def saved_path_exists(path, context):
         node_id = resolve_routing_node(context.points_by_id.get(point_id), context.nodes_by_id)
         if node_id is None or node_id not in interior:
             raise ValidationError("Ścieżka nie przechodzi przez wybrane punkty pośrednie w podanej kolejności.")
-    if any(not any(item["node"] == end for item in context.graph.get(start, []))
+    if any(not any(item.node == end for item in context.graph.get(start, []))
            for start, end in zip(ids, ids[1:])):
         raise ValidationError("Ścieżka zawiera niepołączone węzły.")

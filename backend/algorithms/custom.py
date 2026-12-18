@@ -132,15 +132,15 @@ def evaluate_route_profile(path, totals, edge_lookup, user_limits, detour_ratio=
     selection_sac = route_difficulty_for_selection(totals)
     difficulty_exceeded = known_sac is not None and _exceeds(known_sac, max_difficulty)
     difficulty_unverified = not difficulty_exceeded and totals["unknown_difficulty_edges"] > 0
-    slope_exceeded = effective_slope > max_slope
     absolute_slope_exceeded = _exceeds(effective_slope, absolute_slope)
     steep_exceeded = max_steep > 0 and _exceeds(longest_steep, max_steep)
     detour_exceeded = detour_ratio is not None and detour_ratio > max_detour
     detour_unreasonable = detour_ratio is not None and detour_ratio > absolute_detour
-    # Kolejność kontroli zachowuje kolejność komunikatów i naruszeń.
+    # Kolejność kontroli zachowuje kolejność komunikatów i naruszeń. Preferowane
+    # nachylenie nie jest osobnym limitem: pojedynczy stromy odcinek występuje na
+    # prawie każdej tatrzańskiej trasie. Działa przez karę w koszcie i przez limit
+    # długości ciągłego stromego fragmentu (steep_section_exceeded).
     checks = [
-        ("max_slope_exceeded", slope_exceeded,
-         "Trasa przekracza preferowane nachylenie profilu.", False),
         ("absolute_max_slope_exceeded", absolute_slope_exceeded,
          "Trasa przekracza bezwzględną granicę nachylenia profilu.", True),
         ("max_difficulty_exceeded", difficulty_exceeded,

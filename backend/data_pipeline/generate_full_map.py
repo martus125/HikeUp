@@ -1,5 +1,7 @@
 import json
 import math
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -19,9 +21,14 @@ SAC_LEVELS = {
 BASE_DIR = Path(__file__).resolve().parents[1]
 MAP_DIR = BASE_DIR / "mapa"
 
-GRAPH_NODES_FILE = MAP_DIR / "graph_nodes.json"
-
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OVERPASS_ATTEMPTS = 4
+MIN_EDGE_DISTANCE_KM = 0.0001
+OVERPASS_RETRY_SECONDS = 60
+# Ulice osiedlowe i dojazdowe (residential, service) trafiają do grafu tylko
+# jako odcinki znakowanych szlaków; inaczej ulice Zakopanego i wsi zwiększają
+# graf o ~20% bez wpływu na trasy w Tatrach.
+PEDESTRIAN_HIGHWAYS = "path|footway|track|steps|pedestrian|bridleway|tertiary|unclassified"
 
 # Obszar Tatr: south, west, north, east
 BBOX = (49.15, 19.70, 49.36, 20.15)
@@ -55,11 +62,16 @@ def difficulty_from_sac_scale(sac_scale):
 def fetch_osm_data():
     south, west, north, east = BBOX
 
+    # Poza ścieżkami pobieramy drogi lokalne i wszystkie odcinki znakowanych szlaków, bo
+    # dojścia prowadzą czasem asfaltem (Kuźnice - Kalatówki, Palenica - Morskie Oko).
+    # Drogi główne pomijamy; dostęp pieszy ocenia algorithms/access.py.
     query = f"""
     [out:json][timeout:180];
+    relation["route"="hiking"]({south},{west},{north},{east})->.trails;
     (
-      way["highway"~"path|footway|track|steps|pedestrian"]({south},{west},{north},{east});
+      way["highway"~"^({PEDESTRIAN_HIGHWAYS})$"]({south},{west},{north},{east});
       way["sac_scale"]({south},{west},{north},{east});
+      way["highway"](r.trails)({south},{west},{north},{east});
     );
     (._;>;);
     out body;
@@ -76,8 +88,15 @@ def fetch_osm_data():
         },
     )
 
-    with urllib.request.urlopen(request, timeout=240) as response:
-        return json.loads(response.read().decode("utf-8"))
+    for attempt in range(1, OVERPASS_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=240) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError) as error:
+            if attempt == OVERPASS_ATTEMPTS:
+                raise
+            print(f"Overpass: {error}. Ponawiam za {OVERPASS_RETRY_SECONDS} s...")
+            time.sleep(OVERPASS_RETRY_SECONDS)
 
 
 def build_full_map(osm_data):
@@ -140,7 +159,9 @@ def build_full_map(osm_data):
                 {
                     "from": start_id,
                     "to": end_id,
-                    "distance_km": round(distance_km, 4),
+                    # Min. 0,1 m: węzły o niemal identycznych współrzędnych nie
+                    # mogą dać krawędzi o zerowej długości.
+                    "distance_km": round(max(distance_km, MIN_EDGE_DISTANCE_KM), 4),
                     "time_min": round(distance_km * 12, 2),
                     "elevation_gain_m": 0,
                     "difficulty": difficulty,
@@ -152,10 +173,6 @@ def build_full_map(osm_data):
                     **{key: tags[key] for key in ACCESS_KEYS if key in tags},
                     "osm_way_id": osm_way_id,
                     "trail_name": trail_name,
-                    "geometry": [
-                        [start_node["lat"], start_node["lng"]],
-                        [end_node["lat"], end_node["lng"]],
-                    ],
                 }
             )
 
@@ -165,45 +182,6 @@ def build_full_map(osm_data):
         "nodes": nodes,
         "edges": edges,
     }
-
-
-def find_nearest_node(point, routing_nodes):
-    nearest_id = None
-    nearest_distance_km = float("inf")
-
-    for node in routing_nodes:
-        distance_km = haversine_km(
-            point["lat"],
-            point["lng"],
-            node["lat"],
-            node["lng"],
-        )
-
-        if distance_km < nearest_distance_km:
-            nearest_distance_km = distance_km
-            nearest_id = node["id"]
-
-    return nearest_id, nearest_distance_km
-
-
-def update_graph_nodes_nearest_routing_nodes(full_map):
-    if not GRAPH_NODES_FILE.exists():
-        print("Nie znaleziono graph_nodes.json — pomijam aktualizację punktów.")
-        return
-
-    with open(GRAPH_NODES_FILE, "r", encoding="utf-8") as file:
-        graph_nodes_data = json.load(file)
-
-    points = graph_nodes_data.get("nodes", [])
-
-    for point in points:
-        nearest_id, _ = find_nearest_node(point, full_map["nodes"])
-        point["nearest_routing_node_id"] = nearest_id
-
-    with open(GRAPH_NODES_FILE, "w", encoding="utf-8") as file:
-        json.dump({"nodes": points}, file, ensure_ascii=False, indent=2)
-
-    print(f"Zaktualizowano {len(points)} punktów w graph_nodes.json.")
 
 
 def main():
@@ -220,9 +198,6 @@ def main():
     print(f"Zapisano: {FULL_MAP_FILE}")
     print(f"Liczba węzłów: {len(full_map['nodes'])}")
     print(f"Liczba krawędzi: {len(full_map['edges'])}")
-
-    print("Aktualizuję najbliższe węzły szlaków dla punktów...")
-    update_graph_nodes_nearest_routing_nodes(full_map)
 
     print("Gotowe.")
 

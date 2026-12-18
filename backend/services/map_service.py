@@ -44,10 +44,15 @@ def normalize_collection(data, key_names=("points", "nodes")):
 
 @lru_cache(maxsize=1)
 def load_points():
-    """Wczytuje listę punktów wyświetlanych na mapie."""
+    """Wczytuje punkty wyświetlane na mapie.
+
+    Pomija punkty, które data_pipeline/assign_points.py oznaczył jako odległe od
+    sieci szlaków (nearest_routing_node_id = null).
+    """
     return [
         {**point, "type": normalize_point_type(point.get("type"))}
         for point in normalize_collection(load_json(POI_FILE))
+        if not ("nearest_routing_node_id" in point and point["nearest_routing_node_id"] is None)
     ]
 
 

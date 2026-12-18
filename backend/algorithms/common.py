@@ -2,7 +2,9 @@ import math
 from dataclasses import asdict, dataclass
 from time import perf_counter_ns
 
-from algorithms.access import allowed_directions, difficulty_is_known
+from algorithms.access import (
+    TRAIL_CONDITIONS_URL, allowed_directions, difficulty_is_known, has_seasonal_restriction,
+)
 from algorithms.heuristics import haversine_km
 from algorithms.weights import (
     as_number,
@@ -15,6 +17,7 @@ from models.experience_config import SHELTER_PREFERENCE_RADIUS_M
 
 SHELTER_ROUTE_RADIUS_M = 350.0
 SHELTER_TYPES = frozenset({"shelter"})
+ACCESS_POLICY = "seasonal_and_conditional_allowed_with_warning"
 
 
 @dataclass
@@ -129,8 +132,40 @@ def build_graph(edges):
         graph.setdefault(end, [])
         for direction in allowed_directions(edge):
             source, target = (start, end) if direction == 1 else (end, start)
-            graph[source].append({"node": target, "edge": make_directional_edge(edge, source, target)})
+            directional = make_directional_edge(edge, source, target)
+            # Kierunek zgodny z zapisem zwykle daje identyczną kopię; wtedy
+            # łuk wskazuje na oryginał, co przy ~190 tys. odcinków oszczędza
+            # znaczną część pamięci serwera.
+            graph[source].append({"node": target, "edge": edge if directional == edge else directional})
     return graph
+
+
+def main_network_node_ids(graph):
+    """Węzły największej spójnej części grafu (połączenia liczone bez kierunku).
+
+    Punkty na mapie przypisujemy tylko do tych węzłów, żeby nie trafiały do
+    odciętych fragmentów, np. węzła budynku lub odcinka bez dozwolonego przejścia.
+    """
+    neighbours = {node: set() for node in graph}
+    for source, arcs in graph.items():
+        for arc in arcs:
+            neighbours[source].add(arc["node"])
+            neighbours.setdefault(arc["node"], set()).add(source)
+
+    seen, largest = set(), set()
+    for start in neighbours:
+        if start in seen or not neighbours[start]:
+            continue
+        component, stack = {start}, [start]
+        while stack:
+            for neighbour in neighbours[stack.pop()]:
+                if neighbour not in component:
+                    component.add(neighbour)
+                    stack.append(neighbour)
+        seen |= component
+        if len(component) > len(largest):
+            largest = component
+    return frozenset(largest)
 
 
 def reconstruct_path(previous, end):
@@ -361,7 +396,7 @@ def calculate_route_totals(
     maximum_slope = 0.0
     slope_distance_sum = 0.0
     slope_distance = 0.0
-    unknown_difficulty_km = unknown_access_km = 0.0
+    unknown_difficulty_km = unknown_access_km = seasonal_km = 0.0
     unknown_difficulty_edges = 0
 
     for index in range(len(path) - 1):
@@ -397,6 +432,8 @@ def calculate_route_totals(
             unknown_difficulty_edges += 1
         if edge.get("access_tags_known") is not True:
             unknown_access_km += distance
+        if has_seasonal_restriction(edge):
+            seasonal_km += distance
         total_distance += distance
         total_time += estimate_hiking_time_minutes(edge)
         slope = get_slope_percent(edge)
@@ -448,7 +485,8 @@ def calculate_route_totals(
         "unknown_difficulty_percent": 100 * unknown_difficulty_km / total_distance if total_distance else 0,
         "unknown_access_distance_km": round(unknown_access_km, 3),
         "unknown_access_percent": round(100 * unknown_access_km / total_distance, 1) if total_distance else 0,
-        "access_policy": "exclude_seasonal_and_conditional",
+        "seasonal_restriction_distance_km": round(seasonal_km, 3),
+        "access_policy": ACCESS_POLICY,
     }
     return round_route_totals(totals) if round_values else totals
 
@@ -523,6 +561,11 @@ def build_algorithm_result(
     if totals.get("unknown_access_distance_km", 0):
         route_warnings.append("Dane części trasy nie zawierają informacji o ograniczeniach dostępu. "
                               "Dostępność tych odcinków nie została potwierdzona.")
+    if totals.get("seasonal_restriction_distance_km", 0):
+        route_warnings.append(
+            f"{totals['seasonal_restriction_distance_km']:.1f} km trasy prowadzi odcinkami, które bywają "
+            "okresowo zamykane (np. zimą). Przed wyjściem sprawdź aktualne warunki na szlaku "
+            "w oficjalnych komunikatach TPN.")
     if profile_evaluation:
         profile_evaluation = {
             **profile_evaluation,
@@ -538,6 +581,8 @@ def build_algorithm_result(
         "warnings": list(dict.fromkeys(route_warnings)),
         "criterion": criterion,
         "route_weight": round(route_weight, 3),
+        "trail_conditions_url": (TRAIL_CONDITIONS_URL
+                                 if totals.get("seasonal_restriction_distance_km", 0) else None),
     }
 
     if raw_totals is not None:

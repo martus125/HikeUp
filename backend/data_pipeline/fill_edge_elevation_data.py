@@ -1,7 +1,7 @@
 """Przelicza kierunkowe elevation i slope w pliku mapy (``cala_mapa.json.gz``).
 
-Wysokości węzłów pochodzą z modelu Copernicus DEM udostępnianego przez
-Open-Meteo Elevation API. Model ma rozdzielczość 90 m, podczas gdy niemal
+Wysokości węzłów pochodzą z modelu Copernicus GLO-90 (krok
+fill_elevations_from_dem.py). Model ma rozdzielczość 90 m, podczas gdy niemal
 wszystkie krawędzie grafu są krótsze. Bezpośrednie dzielenie różnicy wysokości
 końców przez długość mikro-krawędzi tworzy sztuczne zera i nachylenia liczone
 w tysiącach procent.
@@ -30,7 +30,7 @@ from services.json_files import read_json, write_json
 
 MAP_FILE = Path(FULL_MAP_FILE)
 
-# Oficjalna dokumentacja źródła: https://open-meteo.com/en/docs/elevation-api
+# Źródło: https://registry.opendata.aws/copernicus-dem/
 ELEVATION_MODEL_RESOLUTION_M = 90.0
 SLOPE_WINDOW_M = ELEVATION_MODEL_RESOLUTION_M * 2.0
 MAX_PLAUSIBLE_SLOPE_PERCENT = 100.0
@@ -297,8 +297,8 @@ def _process_run(run, statistics):
 def _set_calculation_metadata(map_data, statistics):
     metadata = map_data.setdefault("routing_data_metadata", {})
     metadata["elevation"] = {
-        "source": "Open-Meteo Elevation API / Copernicus DEM",
-        "source_url": "https://open-meteo.com/en/docs/elevation-api",
+        "source": "Copernicus GLO-90 DEM (AWS Open Data)",
+        "source_url": "https://registry.opendata.aws/copernicus-dem/",
         "model_resolution_m": ELEVATION_MODEL_RESOLUTION_M,
     }
     metadata["slope_calculation"] = {

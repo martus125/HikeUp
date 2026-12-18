@@ -2,7 +2,7 @@
 
 HikeUp to aplikacja do planowania pieszych tras w Tatrach na podstawie grafu szlaków i punktów zainteresowania. Pozwala porównywać trasy według dystansu, czasu, podejść lub trudności i dopasować trasę do profilu użytkownika. Konto umożliwia zapis profilu oraz ulubionych tras.
 
-Planer pomija odcinki oznaczone jako sezonowe lub z warunkami dostępu, niezależnie od daty. Dane OSM nie potwierdzają bieżącego otwarcia szlaków.
+Planer nie uwzględnia okresowych zamknięć szlaków. Gdy trasa prowadzi odcinkiem oznaczonym w OSM jako sezonowo zamykany (np. zimą), wynik zawiera ostrzeżenie i link do [oficjalnego komunikatu TPN](https://tpn.gov.pl/komunikat-turystyczny#zamkniete-szlaki). Dane OSM nie potwierdzają bieżącego otwarcia szlaków.
 
 Aplikacja porównuje cztery algorytmy: Dijkstra, A*, Greedy Best-First i Custom. Profile, wagi odcinków i model czasu przejścia opisuje [docs/model.md](docs/model.md).
 

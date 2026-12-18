@@ -71,8 +71,7 @@ def evaluate_path(ctx, artifact, limits, shortest_distance, shelters):
     detour = totals["distance_km"] / shortest_distance if shortest_distance else None
     evaluation = custom.evaluate_route_profile(path, totals, ctx.edges_by_nodes, limits, detour)
     checks = dict(evaluation["constraint_checks"])
-    preferences = [("max_slope_percent", checks["absolute_max_slope_percent"]["actual"],
-                    "%", "max_slope_exceeded")]
+    preferences = []
     if detour is not None:
         preferences.append(("max_detour_ratio", detour, "×", "detour_ratio_exceeded"))
     for key, actual, unit, code in preferences:

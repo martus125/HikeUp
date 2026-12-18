@@ -414,6 +414,42 @@ class ElevationDataScriptTests(unittest.TestCase):
             180.0,
         )
 
+    def test_update_edges_keeps_window_inside_way_despite_rounding(self):
+        # Segment lengths of OSM way 249976081 (trail to Wielki Kopieniec). For one
+        # segment the window length came out as 179.99999 m because of rounding,
+        # the window was moved outside the segment and the slope rose to 96%.
+        lengths_km = [
+            0.0172, 0.0101, 0.035, 0.0305, 0.0298, 0.0173, 0.0213, 0.0236, 0.0257,
+            0.046, 0.0145, 0.0037, 0.0035, 0.007, 0.0117, 0.0134, 0.0113, 0.0133,
+            0.0129, 0.0064, 0.0106, 0.0084, 0.0091, 0.0191, 0.0112, 0.0121, 0.0213,
+            0.0275, 0.0061, 0.0098,
+        ]
+        # Node elevations from the 90 m elevation model: flat steps with jumps.
+        elevations = [
+            1233.9, 1231.7, 1231.7, 1231.7, 1231.7, 1212.4, 1212.4, 1212.4, 1194.0,
+            1174.7, 1174.7, 1174.7, 1174.7, 1174.7, 1174.7, 1148.4, 1148.4, 1148.4,
+            1148.4, 1148.4, 1148.4, 1148.4, 1148.4, 1148.4, 1122.4, 1122.4, 1122.4,
+            1122.4, 1122.4, 1122.4, 1113.8,
+        ]
+        nodes = [
+            {"id": f"n{index}", "elevation": elevation}
+            for index, elevation in enumerate(elevations)
+        ]
+        edges = [
+            {
+                "from": f"n{index}",
+                "to": f"n{index + 1}",
+                "distance_km": length,
+                "osm_way_id": "way/test",
+            }
+            for index, length in enumerate(lengths_km)
+        ]
+
+        update_edges({"nodes": nodes, "edges": edges})
+
+        # The whole way drops 120 m over 489 m; a 180 m window gives 15-36%.
+        self.assertLessEqual(max(edge["slope_percent"] for edge in edges), 40)
+
 
 if __name__ == "__main__":
     unittest.main()

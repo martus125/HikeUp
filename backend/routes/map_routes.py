@@ -130,6 +130,7 @@ def build_single_route_response(
         "metrics": route_result.get("metrics", {}),
         "profile_evaluation": route_result.get("profile_evaluation") or {},
         "warnings": route_result.get("warnings", []),
+        "trail_conditions_url": route_result.get("trail_conditions_url"),
         "recommendation_status": route_result.get("recommendation_status", "recommended"),
         "personalization_enabled": route_result.get("personalization_enabled", True),
         "message": route_result.get("message"),

@@ -167,6 +167,11 @@ export function PlannerPanel({
                   <div className="route-data-warnings" role="status">
                     <strong>Uwagi do trasy</strong>
                     <ul>{route.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+                    {route.trailConditionsUrl && (
+                      <a href={route.trailConditionsUrl} target="_blank" rel="noopener noreferrer">
+                        Aktualne komunikaty i zamknięte szlaki (TPN)
+                      </a>
+                    )}
                   </div>
                 )}
                 {route.recommendationStatus === "difficult_route" && (

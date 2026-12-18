@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from algorithms.access import allowed_directions
+from algorithms.access import TRAIL_CONDITIONS_URL, allowed_directions, has_seasonal_restriction
 from algorithms.common import build_graph, build_edge_map, calculate_route_totals, calculate_route_weight
 from algorithms.dijkstra import calculate_route as dijkstra
 from algorithms.astar import calculate_route as astar
@@ -41,17 +41,38 @@ def edge(start="A", end="B", **extra):
     ({"access": "no", "foot:forward": "yes"}, (1,)),
     ({"access:forward": "no", "foot": "yes"}, (1, -1)),
     ({"oneway:foot": "yes", "osm_direction": -1}, (-1,)),
-    ({"seasonal": "yes"}, ()), ({"seasonal": "winter"}, ()),
+    # Okresowe zamknięcia nie wykluczają odcinka; trasa dostaje ostrzeżenie.
+    ({"seasonal": "yes"}, (1, -1)), ({"seasonal": "winter"}, (1, -1)),
     ({"seasonal": "no"}, (1, -1)),
-    ({"foot:conditional": "no @ (Nov 01-Apr 30)"}, ()),
-    ({"access:conditional": "yes @ (sunrise-sunset)", "foot": "yes"}, ()),
-    ({"oneway:foot:conditional": "yes @ (Jun-Sep)"}, ()),
-    ({"opening_hours": "08:00-18:00"}, ()),
+    ({"foot:conditional": "no @ (Nov 01-Apr 30)"}, (1, -1)),
+    ({"access:conditional": "yes @ (sunrise-sunset)", "foot": "yes"}, (1, -1)),
+    ({"oneway:foot:conditional": "yes @ (Jun-Sep)"}, (1, -1)),
+    ({"opening_hours": "08:00-18:00"}, (1, -1)),
     ({"opening_hours": "24/7"}, (1, -1)),
     ({"closed": "yes"}, ()), ({"source_geometry_matches": False}, ()),
 ])
 def test_pedestrian_access_policy(tags, expected):
     assert allowed_directions(edge(**tags)) == expected
+
+
+@pytest.mark.parametrize("tags,expected", [
+    ({}, False), ({"seasonal": "no"}, False), ({"opening_hours": "24/7"}, False),
+    ({"seasonal": "winter"}, True), ({"foot:conditional": "no @ (Dec 01-May 14)"}, True),
+    ({"opening_hours": "08:00-18:00"}, True),
+])
+def test_seasonal_restriction_detection(tags, expected):
+    assert has_seasonal_restriction(edge(**tags)) is expected
+
+
+def test_route_through_seasonal_edge_warns_with_tpn_link():
+    edges = [edge(**{"foot:conditional": "no @ (Dec 01-May 14)"}), edge("B", "C")]
+    result = dijkstra(NODES, edges, "A", "C", "distance")
+    assert result["path"] == ["A", "B", "C"]
+    assert result["totals"]["seasonal_restriction_distance_km"] == 1
+    assert result["trail_conditions_url"] == TRAIL_CONDITIONS_URL
+    assert any("okresowo zamykane" in warning for warning in result["warnings"])
+    open_route = dijkstra(NODES, [edge("B", "C")], "B", "C", "distance")
+    assert open_route["trail_conditions_url"] is None
 
 
 @pytest.mark.parametrize("algorithm", [dijkstra, astar, greedy, custom])

@@ -11,6 +11,7 @@ from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
+from algorithms.common import build_graph, main_network_node_ids
 from algorithms.weights import estimate_hiking_time_minutes
 from config import FULL_MAP_FILE
 from services.json_files import read_json
@@ -201,8 +202,19 @@ def analyze_data(map_data, poi_data=None):
         edge_report["max_slope"] = round(max(slopes), 2)
         edge_report["average_slope"] = round(sum(slopes) / len(slopes), 2)
 
+    network = main_network_node_ids(build_graph(
+        [edge for edge in edges if isinstance(edge, dict)]))
+    mapped_points = [
+        point for point in points
+        if isinstance(point, dict) and point.get("nearest_routing_node_id") is not None
+    ]
     shelter_report = {
         "total_poi": len(points),
+        "hidden_off_network": len(points) - len(mapped_points),
+        "outside_main_network": [
+            point.get("name") for point in mapped_points
+            if point["nearest_routing_node_id"] not in network
+        ],
         "shelters": sum(
             isinstance(point, dict) and point.get("type") in SHELTER_TYPES
             for point in points
@@ -239,6 +251,9 @@ def analyze_data(map_data, poi_data=None):
         general_report,
         metadata_report,
     )
+    if shelter_report["outside_main_network"]:
+        blockers.append("punkty przypisane poza główną sieć szlaków: "
+                        + ", ".join(map(str, shelter_report["outside_main_network"])))
 
     return {
         "nodes": node_report,
@@ -374,6 +389,8 @@ def print_report(report, map_file, poi_file):
     )
     print(f"  POI: {report['poi']['total_poi']}")
     print(f"  shelters: {report['poi']['shelters']}")
+    print(f"  hidden (off trail network): {report['poi']['hidden_off_network']}")
+    print(f"  outside main network: {len(report['poi']['outside_main_network'])}")
 
     print("\nSLOPE METHODOLOGY:")
     print(f"  elevation source: {metadata['elevation_source']}")

@@ -310,6 +310,7 @@ function App() {
         warnings: Array.isArray(route.warnings)
           ? route.warnings
           : [],
+        trailConditionsUrl: route.trail_conditions_url || null,
         recommendationStatus:
           route.recommendation_status || "recommended",
         message: route.message || "",

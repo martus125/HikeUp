@@ -16,6 +16,7 @@ import urllib.request
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 from algorithms.access import ACCESS_KEYS, allowed_directions
+from algorithms.common import ACCESS_POLICY
 from config import FULL_MAP_FILE
 from data_pipeline.generate_full_map import SAC_LEVELS
 from services.json_files import read_json, write_json
@@ -67,7 +68,7 @@ def enrich(map_data, snapshot):
     map_data.setdefault("routing_data_metadata", {})["access"] = {
         "source": "OpenStreetMap / Overpass", "snapshot_time": snapshot.get("osm3s", {}).get("timestamp_osm_base"),
         "enriched_at": datetime.now(timezone.utc).isoformat(),
-        "policy": "exclude_seasonal_and_conditional", "stats": dict(stats),
+        "policy": ACCESS_POLICY, "stats": dict(stats),
         "limitations": "Way tags only; no live closures, barrier-node or turn-restriction evaluation.",
     }
     return dict(stats)

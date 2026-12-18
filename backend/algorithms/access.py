@@ -1,8 +1,13 @@
-"""Pedestrian access policy. Conditional/seasonal edges are excluded year-round.
+"""Pedestrian access policy.
 
-No date parser or live closure feed is implied. Missing legacy tags remain
-usable with an explicit uncertainty warning, not a claim of legal access.
+Seasonal and conditional restrictions (e.g. winter closures) do not exclude
+edges: no date parser or live closure feed is used. Routes that use such edges
+get a warning with a link to the official TPN trail announcements instead.
+Missing legacy tags remain usable with an explicit uncertainty warning, not a
+claim of legal access.
 """
+
+TRAIL_CONDITIONS_URL = "https://tpn.gov.pl/komunikat-turystyczny#zamkniete-szlaki"
 
 ACCESS_KEYS = (
     "highway", "access", "foot", "access:forward", "access:backward",
@@ -25,12 +30,6 @@ def allowed_directions(edge):
     if edge.get("source_geometry_matches") is False:
         return ()
     if value(edge, "closed") not in NO or value(edge, "highway") in {"construction", "proposed"}:
-        return ()
-    if value(edge, "seasonal") not in NO:
-        return ()
-    if any(value(edge, key) for key in ACCESS_KEYS if key.endswith(":conditional")):
-        return ()
-    if value(edge, "opening_hours") not in {"", "24/7"}:
         return ()
 
     oneway = value(edge, "oneway:foot")
@@ -57,6 +56,13 @@ def allowed_directions(edge):
         if access in ALLOWED_ACCESS:
             result.append(direction * orientation)
     return tuple(result)
+
+
+def has_seasonal_restriction(edge):
+    """Edge may be closed periodically (seasonal, conditional or opening hours)."""
+    return (value(edge, "seasonal") not in NO
+            or any(value(edge, key) for key in ACCESS_KEYS if key.endswith(":conditional"))
+            or value(edge, "opening_hours") not in {"", "24/7"})
 
 
 def difficulty_is_known(edge):
